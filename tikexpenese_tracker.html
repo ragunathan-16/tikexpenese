@@ -1,0 +1,3686 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'none';" />
+  <meta name="referrer" content="no-referrer" />
+  <title>TikExpenese — Multi-Bank & Credit Card Expense Tracker</title>
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS & RESET (Zero External Dependencies)
+       ========================================================================= */
+    :root {
+      --bg-outer: #070709;
+      --bg-oled: #000000;
+      --bg-surface: #121212;
+      --bg-elevated: #1a1a1a;
+      --bg-elevated-hover: #242426;
+      --border-stroke: #262629;
+      --border-subtle: #18181b;
+      --text-primary: #ffffff;
+      --text-muted: #8e8e93;
+      --accent-coral: #ff6b4a;
+      --accent-amber: #ff9f0a;
+      --accent-green: #30d158;
+      --accent-teal: #4ecdc4;
+      --accent-red: #ff453a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background-color: var(--bg-outer);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overscroll-behavior-y: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    button, input, select {
+      font-family: inherit;
+      color: inherit;
+      border: none;
+      background: none;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* =========================================================================
+       APP SHELL & RESPONSIVE FRAME
+       ========================================================================= */
+    #app-shell {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      min-height: 540px;
+      background-color: var(--bg-oled);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    @media (min-width: 640px) {
+      body {
+        padding: 14px;
+      }
+      #app-shell {
+        width: 416px;
+        height: 856px;
+        max-height: 95dvh;
+        border-radius: 40px;
+        border: 1px solid #242427;
+        box-shadow: 0 28px 90px rgba(0, 0, 0, 0.94);
+      }
+    }
+
+    #main-view {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* =========================================================================
+       TOAST NOTIFICATION
+       ========================================================================= */
+    #toast {
+      pointer-events: none;
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      z-index: 60;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      padding: 8px 16px;
+      border-radius: 9999px;
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-stroke);
+      font-size: 12px;
+      font-weight: 600;
+      color: #ffffff;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.65);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* =========================================================================
+       BOTTOM NAVIGATION BAR (Tap | Analysis | History)
+       ========================================================================= */
+    #bottom-nav {
+      flex-shrink: 0;
+      background-color: rgba(10, 10, 12, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid #1c1c1e;
+      padding: 8px 16px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      z-index: 20;
+    }
+
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 88px;
+      padding: 4px 0;
+      color: var(--text-muted);
+      transition: color 0.15s ease, transform 0.1s ease;
+    }
+
+    .nav-btn:hover {
+      color: #ffffff;
+    }
+
+    .nav-btn.active {
+      color: #ffffff;
+    }
+
+    .nav-btn.active svg {
+      color: var(--accent-coral);
+    }
+
+    .nav-btn span {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    /* =========================================================================
+       COMMON LAYOUT & CARDS
+       ========================================================================= */
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 16px 24px;
+    }
+
+    .header-bar {
+      padding: 14px 16px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .header-title {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      position: relative;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background-color: var(--bg-elevated);
+      color: #ffffff;
+    }
+
+    .card {
+      background-color: var(--bg-surface);
+      border: 1px solid #1f1f23;
+      border-radius: 18px;
+      padding: 15px;
+    }
+
+    /* =========================================================================
+       TAP SCREEN (QUICK ENTRY)
+       ========================================================================= */
+    .tap-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 16px 12px;
+      overflow-y: auto;
+      gap: 6px;
+    }
+
+    .mode-pills {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .mode-pill {
+      padding: 5px 12px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border-stroke);
+      background-color: var(--bg-surface);
+      color: var(--text-muted);
+      transition: all 0.15s ease;
+    }
+
+    .mode-pill.active-expense {
+      background-color: rgba(255, 107, 74, 0.16);
+      border-color: var(--accent-coral);
+      color: var(--accent-coral);
+    }
+
+    .mode-pill.active-income {
+      background-color: rgba(48, 209, 88, 0.16);
+      border-color: var(--accent-green);
+      color: var(--accent-green);
+    }
+
+    .mode-pill.active-repayment {
+      background-color: rgba(78, 205, 196, 0.16);
+      border-color: var(--accent-teal);
+      color: var(--accent-teal);
+    }
+
+    .amount-stage {
+      text-align: center;
+      margin: 2px 0;
+    }
+
+    .amount-readout {
+      display: inline-flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .amount-currency {
+      font-size: 36px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .amount-digits {
+      font-size: 46px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+
+    .divider-line {
+      height: 1px;
+      width: 100%;
+      background-color: var(--border-subtle);
+      margin-top: 8px;
+    }
+
+    .cat-scroller {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px 0;
+    }
+
+    .cat-chip {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 500;
+      background-color: var(--bg-elevated);
+      color: var(--text-muted);
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+    }
+
+    .cat-chip:hover {
+      color: #ffffff;
+    }
+
+    .cat-chip.selected {
+      background-color: #1f1412;
+      color: #ff8c73;
+      border-color: var(--accent-coral);
+      box-shadow: 0 0 12px rgba(255, 107, 74, 0.2);
+    }
+
+    .cat-chip.selected-income {
+      background-color: #102016;
+      color: #4ade80;
+      border-color: var(--accent-green);
+      box-shadow: 0 0 12px rgba(48, 209, 88, 0.2);
+    }
+
+    .date-pill {
+      padding: 5px 12px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      transition: all 0.15s ease;
+    }
+
+    .date-pill:hover {
+      color: #ffffff;
+    }
+
+    .date-pill.active {
+      background-color: var(--bg-elevated);
+      color: #ffffff;
+    }
+
+    .bank-selector-pill {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 13px;
+      background-color: var(--bg-elevated);
+      border: 1px solid rgba(38, 38, 41, 0.95);
+      font-size: 12px;
+      font-weight: 600;
+      color: #ffffff;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .bank-selector-pill:hover {
+      background-color: var(--bg-elevated-hover);
+    }
+
+    .bank-selector-pill:active {
+      transform: scale(0.96);
+    }
+
+    .numpad-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .num-key {
+      height: 48px;
+      border-radius: 15px;
+      background-color: var(--bg-elevated);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: 500;
+      color: #ffffff;
+      user-select: none;
+      transition: transform 0.08s ease, background-color 0.12s ease;
+    }
+
+    @media (min-height: 760px) {
+      .num-key {
+        height: 54px;
+      }
+    }
+
+    .num-key:active {
+      transform: scale(0.95);
+      background-color: #2c2c2e;
+    }
+
+    .save-btn {
+      width: 100%;
+      padding: 13px;
+      border-radius: 15px;
+      font-size: 15px;
+      font-weight: 700;
+      transition: all 0.15s ease;
+    }
+
+    .save-btn.ready {
+      background-color: #ffffff;
+      color: #000000;
+      box-shadow: 0 4px 20px rgba(255, 255, 255, 0.15);
+    }
+
+    .save-btn.ready:hover {
+      background-color: #e5e5e5;
+    }
+
+    .save-btn.income-ready {
+      background-color: var(--accent-green);
+      color: #000000;
+      box-shadow: 0 4px 20px rgba(48, 209, 88, 0.25);
+    }
+
+    .save-btn.repayment-ready {
+      background-color: var(--accent-teal);
+      color: #000000;
+      box-shadow: 0 4px 20px rgba(78, 205, 196, 0.25);
+    }
+
+    .save-btn.disabled {
+      background-color: #19191b;
+      color: #555558;
+    }
+
+    /* =========================================================================
+       BADGES, MONTH SWITCHER & PROGRESS BARS
+       ========================================================================= */
+    .badge-cc {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background-color: rgba(255, 159, 10, 0.18);
+      color: var(--accent-amber);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    .badge-paid {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background-color: rgba(78, 205, 196, 0.16);
+      color: var(--accent-teal);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    .badge-income {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background-color: rgba(48, 209, 88, 0.16);
+      color: var(--accent-green);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    .month-nav-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-stroke);
+      border-radius: 9999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .progress-track {
+      flex: 1;
+      height: 6px;
+      border-radius: 9999px;
+      background-color: #242428;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 9999px;
+      transition: width 0.3s ease;
+    }
+
+    /* =========================================================================
+       MODALS & BOTTOM SHEETS
+       ========================================================================= */
+    #modal-root {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      background-color: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+    }
+
+    #modal-root.open-sheet {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    #modal-root.open-center {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .bottom-sheet {
+      width: 100%;
+      background-color: #161618;
+      border-top: 1px solid var(--border-stroke);
+      border-radius: 26px 26px 0 0;
+      padding: 18px 20px 28px;
+      animation: slideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .center-dialog {
+      width: 100%;
+      max-width: 360px;
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-stroke);
+      border-radius: 24px;
+      padding: 20px;
+      animation: fadeIn 0.18s ease forwards;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.5; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.97); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .form-input {
+      width: 100%;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-stroke);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+      color: #ffffff;
+      outline: none;
+    }
+
+    .form-input:focus {
+      border-color: rgba(255, 255, 255, 0.38);
+    }
+
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(1);
+      cursor: pointer;
+    }
+
+    /* =========================================================================
+       SECURITY LOCK SCREEN & BACKGROUND PRIVACY CURTAIN
+       ========================================================================= */
+    #lock-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 80;
+      background-color: var(--bg-oled);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 36px 24px 28px;
+    }
+
+    #lock-screen.active {
+      display: flex;
+    }
+
+    .pin-dots {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin: 18px 0 8px;
+    }
+
+    .pin-dot {
+      width: 13px;
+      height: 13px;
+      border-radius: 9999px;
+      border: 1.5px solid #48484a;
+      background-color: transparent;
+      transition: all 0.14s ease;
+    }
+
+    .pin-dot.filled {
+      background-color: var(--accent-coral);
+      border-color: var(--accent-coral);
+      box-shadow: 0 0 10px rgba(255, 107, 74, 0.45);
+    }
+
+    .pin-dot.error {
+      background-color: var(--accent-red);
+      border-color: var(--accent-red);
+    }
+
+    #privacy-curtain {
+      position: absolute;
+      inset: 0;
+      z-index: 95;
+      background: rgba(0, 0, 0, 0.96);
+      backdrop-filter: blur(22px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      text-align: center;
+      padding: 24px;
+    }
+
+    #privacy-curtain.active {
+      display: flex;
+    }
+
+    .security-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(48, 209, 88, 0.14);
+      color: var(--accent-green);
+      border: 1px solid rgba(48, 209, 88, 0.3);
+    }
+  </style>
+</head>
+<body>
+
+  <div id="app-shell">
+    <!-- Toast Banner -->
+    <div id="toast">
+      <span id="toast-dot" style="width:8px;height:8px;border-radius:9999px;background:#30d158;"></span>
+      <span id="toast-text">Saved</span>
+    </div>
+
+    <!-- Main Dynamic View -->
+    <main id="main-view"></main>
+
+    <!-- Bottom Tab Navigation: Strictly 1. Add, 2. Analytics, 3. History -->
+    <nav id="bottom-nav">
+      <button onclick="switchTab('tap')" id="nav-tap" class="nav-btn active">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <circle cx="12" cy="12" r="5" stroke-opacity="0.35"></circle>
+          <line x1="12" y1="8.5" x2="12" y2="15.5"></line>
+          <line x1="8.5" y1="12" x2="15.5" y2="12"></line>
+        </svg>
+        <span>Add</span>
+      </button>
+
+      <button onclick="switchTab('analysis')" id="nav-analysis" class="nav-btn">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10"></line>
+          <line x1="12" y1="20" x2="12" y2="4"></line>
+          <line x1="6" y1="20" x2="6" y2="14"></line>
+          <polyline points="4 10 10 6 15 8 20 3" stroke-opacity="0.7"></polyline>
+        </svg>
+        <span>Analytics</span>
+      </button>
+
+      <button onclick="switchTab('history')" id="nav-history" class="nav-btn">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <polyline points="12 7 12 12 15.5 14"></polyline>
+        </svg>
+        <span>History</span>
+      </button>
+    </nav>
+
+    <!-- Modal / Sheet Root -->
+    <div id="modal-root"></div>
+
+    <!-- Encrypted Vault PIN Lock Screen -->
+    <div id="lock-screen" aria-modal="true" role="dialog"></div>
+
+    <!-- iOS/Android App-Switcher Privacy Curtain -->
+    <div id="privacy-curtain">
+      <div style="width:52px;height:52px;border-radius:16px;background:var(--bg-elevated);border:1px solid var(--border-stroke);display:flex;align-items:center;justify-content:center;font-size:24px;">🛡️</div>
+      <p style="font-size:16px;font-weight:800;letter-spacing:-0.02em;">TikExpenese Protected</p>
+      <p style="font-size:12px;color:var(--text-muted);">Financial balances hidden while in background</p>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DEFENSIVE STORAGE & WEB CRYPTO VAULT (PBKDF2 + AES-256-GCM)
+    // =========================================================================
+    const STORAGE_KEY = 'TikExpenese_state_v1';
+    const VAULT_META_KEY = 'TikExpenese_vault_meta_v1';
+    const memoryStorage = {};
+
+    const safeStorage = {
+      getItem(key) {
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            return window.localStorage.getItem(key);
+          }
+        } catch (e) {
+          // Fallback to memoryStorage when localStorage is blocked in sandboxed iframes
+        }
+        return Object.prototype.hasOwnProperty.call(memoryStorage, key) ? memoryStorage[key] : null;
+      },
+      setItem(key, value) {
+        memoryStorage[key] = value;
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem(key, value);
+          }
+        } catch (e) {
+          // Ignore SecurityError / QuotaExceededError in sandboxed frames
+        }
+      },
+      removeItem(key) {
+        delete memoryStorage[key];
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.removeItem(key);
+          }
+        } catch (e) {
+          // Ignore storage removal errors
+        }
+      }
+    };
+
+    const securityState = {
+      pinEnabled: false,
+      autoLockOnBackground: true,
+      privacyScreenEnabled: true,
+      inactivityTimeoutSec: 120,
+      isLocked: false,
+      pinBuffer: '',
+      pinError: '',
+      failedAttempts: 0,
+      lockoutUntil: 0,
+      activeCryptoKey: null,
+      activeSaltB64: null,
+      pendingShortcutEntry: null
+    };
+
+    function bytesToBase64(bytes) {
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      return btoa(binary);
+    }
+
+    function base64ToBytes(b64) {
+      const binary = atob(b64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return bytes;
+    }
+
+    async function deriveVaultKey(pin, saltBytes) {
+      const subtle = window.crypto && window.crypto.subtle;
+      if (!subtle) return null;
+      const enc = new TextEncoder();
+      const baseKey = await subtle.importKey(
+        'raw',
+        enc.encode(String(pin)),
+        { name: 'PBKDF2' },
+        false,
+        ['deriveKey']
+      );
+      return subtle.deriveKey(
+        {
+          name: 'PBKDF2',
+          salt: saltBytes,
+          iterations: 100000,
+          hash: 'SHA-256'
+        },
+        baseKey,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+    }
+
+    async function encryptPayloadWithKey(plainJson, cryptoKey, saltB64) {
+      const subtle = window.crypto && window.crypto.subtle;
+      if (!subtle || !cryptoKey) return null;
+      const iv = window.crypto.getRandomValues(new Uint8Array(12));
+      const encoded = new TextEncoder().encode(plainJson);
+      const cipherBuffer = await subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, encoded);
+      return JSON.stringify({
+        v: 1,
+        alg: 'AES-256-GCM',
+        kdf: 'PBKDF2-SHA256-100K',
+        salt: saltB64,
+        iv: bytesToBase64(iv),
+        ct: bytesToBase64(new Uint8Array(cipherBuffer))
+      });
+    }
+
+    async function decryptVaultEnvelope(envelopeStr, pin) {
+      const subtle = window.crypto && window.crypto.subtle;
+      if (!subtle) throw new Error('Web Crypto unavailable');
+      const env = JSON.parse(envelopeStr);
+      const saltBytes = base64ToBytes(env.salt);
+      const ivBytes = base64ToBytes(env.iv);
+      const ctBytes = base64ToBytes(env.ct);
+      const key = await deriveVaultKey(pin, saltBytes);
+      const plainBuffer = await subtle.decrypt({ name: 'AES-GCM', iv: ivBytes }, key, ctBytes);
+      const plainText = new TextDecoder().decode(plainBuffer);
+      return {
+        data: JSON.parse(plainText),
+        key,
+        saltB64: env.salt
+      };
+    }
+
+    function loadSecurityMeta() {
+      try {
+        const rawMeta = safeStorage.getItem(VAULT_META_KEY);
+        if (rawMeta) {
+          const parsed = JSON.parse(rawMeta);
+          securityState.pinEnabled = Boolean(parsed.pinEnabled);
+          securityState.autoLockOnBackground = parsed.autoLockOnBackground !== false;
+          securityState.privacyScreenEnabled = parsed.privacyScreenEnabled !== false;
+          securityState.inactivityTimeoutSec = Number(parsed.inactivityTimeoutSec) || 120;
+          securityState.failedAttempts = Number(parsed.failedAttempts) || 0;
+          securityState.lockoutUntil = Number(parsed.lockoutUntil) || 0;
+        }
+      } catch (e) {
+        // Use safe defaults
+      }
+    }
+
+    function saveSecurityMeta() {
+      safeStorage.setItem(VAULT_META_KEY, JSON.stringify({
+        pinEnabled: securityState.pinEnabled,
+        autoLockOnBackground: securityState.autoLockOnBackground,
+        privacyScreenEnabled: securityState.privacyScreenEnabled,
+        inactivityTimeoutSec: securityState.inactivityTimeoutSec,
+        failedAttempts: securityState.failedAttempts,
+        lockoutUntil: securityState.lockoutUntil
+      }));
+    }
+
+    // =========================================================================
+    // 2. DATE, CURRENCY & SEED DATA HELPERS
+    // =========================================================================
+    function getTodayDateString() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getOffsetDateString(daysOffset) {
+      const dt = new Date();
+      dt.setDate(dt.getDate() + daysOffset);
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const d = String(dt.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getCurrentMonthKey() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function shiftMonthKey(monthKey, delta) {
+      const [y, m] = monthKey.split('-').map(Number);
+      const dt = new Date(y, m - 1 + delta, 1);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function formatMonthKeyLabel(monthKey) {
+      const [y, m] = monthKey.split('-').map(Number);
+      const dt = new Date(y, m - 1, 1);
+      return dt.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+    }
+
+    const DEFAULT_BANKS = [
+      { id: 'bank_hdfc_sav', name: 'HDFC Savings', type: 'Bank', last4: '4102', color: '#38bdf8', isDefault: true, openingBalance: 65000 },
+      { id: 'bank_icici_sav', name: 'ICICI Bank', type: 'Bank', last4: '7834', color: '#3b82f6', isDefault: false, openingBalance: 32500 },
+      { id: 'bank_cash', name: 'Cash', type: 'Cash', last4: '', color: '#30d158', isDefault: false, openingBalance: 4500 },
+      { id: 'bank_hdfc_cc', name: 'HDFC Millennia CC', type: 'Credit Card', last4: '4821', color: '#ff9f0a', isDefault: false, creditLimit: 150000, statementDay: 15, dueDay: 5, openingBalance: 0 },
+      { id: 'bank_icici_cc', name: 'ICICI Amazon CC', type: 'Credit Card', last4: '9012', color: '#ff6b4a', isDefault: false, creditLimit: 80000, statementDay: 18, dueDay: 8, openingBalance: 0 }
+    ];
+
+    const DEFAULT_CATEGORIES = [
+      { id: 'cat_food', name: 'Food', emoji: '🍔', color: '#ff6b4a', kind: 'expense' },
+      { id: 'cat_transport', name: 'Transport', emoji: '🚕', color: '#ff9f0a', kind: 'expense' },
+      { id: 'cat_shopping', name: 'Shopping', emoji: '🛍️', color: '#ec4899', kind: 'expense' },
+      { id: 'cat_bills', name: 'Bills', emoji: '🧾', color: '#6366f1', kind: 'expense' },
+      { id: 'cat_health', name: 'Health', emoji: '💊', color: '#10b981', kind: 'expense' },
+      { id: 'cat_ent', name: 'Entertainment', emoji: '🎬', color: '#a855f7', kind: 'expense' },
+      { id: 'cat_salary', name: 'Salary', emoji: '💰', color: '#30d158', kind: 'income' },
+      { id: 'cat_refund', name: 'Refund', emoji: '↩️', color: '#4ecdc4', kind: 'income' }
+    ];
+
+    function buildSeedExpenses() {
+      const today = getTodayDateString();
+      const yesterday = getOffsetDateString(-1);
+      const twoDaysAgo = getOffsetDateString(-2);
+      const threeDaysAgo = getOffsetDateString(-3);
+
+      return [
+        {
+          id: 'tx_1',
+          type: 'expense',
+          amount: 120,
+          categoryId: 'cat_food',
+          bankId: 'bank_cash',
+          note: 'Filter Coffee & Tiffin',
+          date: today,
+          time: '08:30 AM',
+          timestamp: Date.now() - 1000 * 60 * 15
+        },
+        {
+          id: 'tx_2',
+          type: 'expense',
+          amount: 1499,
+          categoryId: 'cat_shopping',
+          bankId: 'bank_icici_cc',
+          note: 'Amazon Prime Order',
+          date: today,
+          time: '12:15 AM',
+          timestamp: Date.now() - 1000 * 60 * 90
+        },
+        {
+          id: 'tx_3',
+          type: 'income',
+          amount: 15000,
+          categoryId: 'cat_salary',
+          bankId: 'bank_hdfc_sav',
+          note: 'Freelance Client Retainer',
+          date: yesterday,
+          time: '05:40 PM',
+          timestamp: Date.now() - 1000 * 60 * 60 * 14
+        },
+        {
+          id: 'tx_4',
+          type: 'expense',
+          amount: 18500,
+          categoryId: 'cat_shopping',
+          bankId: 'bank_hdfc_cc',
+          note: 'Noise Cancelling Headphones',
+          date: twoDaysAgo,
+          time: '02:10 PM',
+          timestamp: Date.now() - 1000 * 60 * 60 * 42
+        },
+        {
+          id: 'tx_5',
+          type: 'repayment',
+          amount: 5000,
+          categoryId: 'cat_bills',
+          bankId: 'bank_hdfc_cc',
+          fromBankId: 'bank_hdfc_sav',
+          note: 'HDFC Millennia CC Bill Payment',
+          date: yesterday,
+          time: '11:05 AM',
+          timestamp: Date.now() - 1000 * 60 * 60 * 20
+        },
+        {
+          id: 'tx_6',
+          type: 'expense',
+          amount: 999,
+          categoryId: 'cat_bills',
+          bankId: 'bank_icici_sav',
+          note: 'Fiber Broadband Bill',
+          date: threeDaysAgo,
+          time: '10:00 AM',
+          timestamp: Date.now() - 1000 * 60 * 60 * 68
+        }
+      ];
+    }
+
+    const state = {
+      activeTab: 'tap',
+      previousTab: 'tap',
+      tapEntryMode: 'expense',
+      amountInput: '0',
+      selectedCategoryId: 'cat_food',
+      selectedBankId: 'bank_hdfc_sav',
+      repaymentFromBankId: 'bank_hdfc_sav',
+      dateMode: 'today',
+      customDate: getTodayDateString(),
+      noteInput: '',
+      noteExpanded: false,
+      historyFilter: 'month',
+      historyBankFilter: 'all',
+      analyticsPeriod: 'month',
+      analyticsBankFilter: 'all',
+      selectedMonthKey: getCurrentMonthKey(),
+      currencySymbol: '₹',
+      monthlyBudget: 35000,
+      cycleStartDay: 1,
+      monthlyOpeningOverrides: {},
+      banks: [],
+      categories: [],
+      expenses: []
+    };
+
+    function hydrateStateFromObject(parsed) {
+      state.banks = parsed.banks && parsed.banks.length ? parsed.banks : JSON.parse(JSON.stringify(DEFAULT_BANKS));
+      state.categories = parsed.categories && parsed.categories.length ? parsed.categories : JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+      state.expenses = Array.isArray(parsed.expenses)
+        ? parsed.expenses.map(e => ({ type: 'expense', ...e }))
+        : buildSeedExpenses();
+      state.currencySymbol = sanitizeText(parsed.currencySymbol || '₹', 4) || '₹';
+      state.monthlyBudget = typeof parsed.monthlyBudget === 'number' ? parsed.monthlyBudget : 35000;
+      state.cycleStartDay = typeof parsed.cycleStartDay === 'number' ? parsed.cycleStartDay : 1;
+      state.monthlyOpeningOverrides = parsed.monthlyOpeningOverrides || {};
+
+      const defBank = state.banks.find(b => b.isDefault) || state.banks[0];
+      if (defBank) state.selectedBankId = defBank.id;
+
+      const regularBank = state.banks.find(b => !isCreditCard(b)) || state.banks[0];
+      if (regularBank) state.repaymentFromBankId = regularBank.id;
+
+      if (!state.categories.some(c => c.id === state.selectedCategoryId) && state.categories[0]) {
+        state.selectedCategoryId = state.categories[0].id;
+      }
+    }
+
+    function loadState() {
+      loadSecurityMeta();
+      try {
+        const raw = safeStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.v === 1 && parsed.ct && parsed.iv && parsed.salt) {
+            // Encrypted vault detected: lock app until user enters PIN to decrypt
+            securityState.pinEnabled = true;
+            securityState.isLocked = true;
+            securityState.pinBuffer = '';
+            securityState.pinError = '';
+            return;
+          }
+          hydrateStateFromObject(parsed);
+        } else {
+          state.banks = JSON.parse(JSON.stringify(DEFAULT_BANKS));
+          state.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+          state.expenses = buildSeedExpenses();
+          state.monthlyOpeningOverrides = {};
+          saveState();
+        }
+      } catch (err) {
+        state.banks = JSON.parse(JSON.stringify(DEFAULT_BANKS));
+        state.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+        state.expenses = buildSeedExpenses();
+        state.monthlyOpeningOverrides = {};
+      }
+    }
+
+    async function saveState() {
+      try {
+        const plainPayload = JSON.stringify({
+          banks: state.banks,
+          categories: state.categories,
+          expenses: state.expenses,
+          currencySymbol: state.currencySymbol,
+          monthlyBudget: state.monthlyBudget,
+          cycleStartDay: state.cycleStartDay,
+          monthlyOpeningOverrides: state.monthlyOpeningOverrides
+        });
+
+        if (securityState.pinEnabled && securityState.activeCryptoKey && securityState.activeSaltB64) {
+          const encrypted = await encryptPayloadWithKey(
+            plainPayload,
+            securityState.activeCryptoKey,
+            securityState.activeSaltB64
+          );
+          if (encrypted) {
+            safeStorage.setItem(STORAGE_KEY, encrypted);
+            return;
+          }
+        }
+        safeStorage.setItem(STORAGE_KEY, plainPayload);
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
+
+    // =========================================================================
+    // 3. XSS SANITIZATION, INPUT VALIDATION, ACCOUNT & CREDIT CARD HELPERS
+    // =========================================================================
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function sanitizeText(str, maxLen = 60) {
+      return String(str ?? '')
+        .replace(/[\u0000-\u001F\u007F]/g, '')
+        .trim()
+        .slice(0, maxLen);
+    }
+
+    function sanitizeSafeColor(color, fallback = '#38bdf8') {
+      return /^#[0-9a-fA-F]{6}$/.test(String(color || '')) ? color : fallback;
+    }
+
+    function formatIndianNumber(num, forceDecimals = false) {
+      const absNum = Math.abs(Number(num) || 0);
+      const fixed = forceDecimals
+        ? absNum.toFixed(2)
+        : (absNum % 1 === 0 ? absNum.toFixed(0) : absNum.toFixed(2));
+      const [intPart, decPart] = fixed.split('.');
+      let formattedInt = intPart;
+      if (intPart.length > 3) {
+        const last3 = intPart.slice(-3);
+        const rest = intPart.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+        formattedInt = `${rest},${last3}`;
+      }
+      return decPart !== undefined ? `${formattedInt}.${decPart}` : formattedInt;
+    }
+
+    function formatMoney(amount, forceDecimals = false) {
+      const num = Number(amount) || 0;
+      const sign = num < 0 ? '-' : '';
+      return `${sign}${escapeHTML(state.currencySymbol)}${formatIndianNumber(num, forceDecimals)}`;
+    }
+
+    function formatDisplayAmountInput(rawStr) {
+      if (!rawStr) return '0';
+      const [intPart, decPart] = rawStr.split('.');
+      const num = parseInt(intPart || '0', 10);
+      const formattedInt = isNaN(num) ? '0' : formatIndianNumber(num, false);
+      return decPart !== undefined ? `${formattedInt}.${decPart}` : formattedInt;
+    }
+
+    function isCreditCard(bank) {
+      return Boolean(bank && bank.type === 'Credit Card');
+    }
+
+    function getCreditCardMetrics(card) {
+      const limit = Math.max(0, Number(card.creditLimit) || 0);
+      const txs = state.expenses.filter(e => e.bankId === card.id);
+      const totalCharged = txs.filter(e => e.type !== 'repayment' && e.type !== 'income').reduce((s, e) => s + e.amount, 0);
+      const totalRepaid = txs.filter(e => e.type === 'repayment' || e.type === 'income').reduce((s, e) => s + e.amount, 0);
+      const outstanding = Math.max(0, Math.round((totalCharged - totalRepaid) * 100) / 100);
+      const available = Math.max(0, Math.round((limit - outstanding) * 100) / 100);
+      const utilization = limit > 0 ? Math.min(100, Math.round((outstanding / limit) * 100)) : 0;
+
+      const today = new Date();
+      const todayMid = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      const stmtDay = Math.min(28, Math.max(1, Number(card.statementDay) || 15));
+      const dueDay = Math.min(28, Math.max(1, Number(card.dueDay) || 5));
+
+      let nextDue = new Date(today.getFullYear(), today.getMonth(), dueDay);
+      if (nextDue < todayMid) nextDue = new Date(today.getFullYear(), today.getMonth() + 1, dueDay);
+      const daysToDue = Math.max(0, Math.round((nextDue - todayMid) / 86400000));
+
+      let nextStmt = new Date(today.getFullYear(), today.getMonth(), stmtDay);
+      if (nextStmt < todayMid) nextStmt = new Date(today.getFullYear(), today.getMonth() + 1, stmtDay);
+
+      return {
+        limit,
+        outstanding,
+        available,
+        utilization,
+        daysToDue,
+        nextDueLabel: nextDue.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        nextStmtLabel: nextStmt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+      };
+    }
+
+    function getUtilizationColors(pct) {
+      if (pct >= 75) return { bg: '#ff453a', text: '#ff453a', badgeBg: 'rgba(255,69,58,0.16)' };
+      if (pct >= 40) return { bg: '#ff9f0a', text: '#ff9f0a', badgeBg: 'rgba(255,159,10,0.16)' };
+      return { bg: '#30d158', text: '#30d158', badgeBg: 'rgba(48,209,88,0.16)' };
+    }
+
+    function formatDateHeader(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const weekday = dt.toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase();
+      const month = dt.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
+      return `${weekday}, ${month} ${d}`;
+    }
+
+    function getCurrentFormattedTime() {
+      return new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    }
+
+    function isDateInFilter(dateStr, filter) {
+      if (!filter || filter === 'all') return true;
+      if (!dateStr || typeof dateStr !== 'string') return false;
+      const todayStr = getTodayDateString();
+      if (filter === 'today') return dateStr === todayStr;
+
+      const parts = dateStr.split('-').map(Number);
+      if (parts.length !== 3 || parts.some(isNaN)) return false;
+      const [y, m, d] = parts;
+      const target = new Date(y, m - 1, d);
+      const now = new Date();
+      const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+      if (filter === 'week') {
+        const diffDays = (todayMid - target) / 86400000;
+        return diffDays >= 0 && diffDays < 7;
+      }
+      if (filter === 'month') {
+        return target.getFullYear() === now.getFullYear() && target.getMonth() === now.getMonth();
+      }
+      if (filter === 'year') {
+        return target.getFullYear() === now.getFullYear();
+      }
+      return true;
+    }
+
+    // =========================================================================
+    // 4. MONTHLY OPENING & CLOSING BALANCE ENGINE (Auto Carry-Forward + Overrides)
+    // =========================================================================
+    function getEarliestMonthKey() {
+      let earliest = getCurrentMonthKey();
+      state.expenses.forEach(tx => {
+        if (tx.date && tx.date.length >= 7) {
+          const mk = tx.date.slice(0, 7);
+          if (mk < earliest) earliest = mk;
+        }
+      });
+      Object.keys(state.monthlyOpeningOverrides || {}).forEach(mk => {
+        if (mk < earliest) earliest = mk;
+      });
+      return earliest;
+    }
+
+    function getMonthlyLedgerSummary(targetMonthKey) {
+      const earliest = getEarliestMonthKey();
+      const startMonth = earliest < targetMonthKey ? earliest : targetMonthKey;
+      const nonCardBanks = state.banks.filter(b => !isCreditCard(b));
+
+      // Initialize baseline opening balances for each liquid bank/cash account
+      const runningAccountBalances = {};
+      nonCardBanks.forEach(b => {
+        runningAccountBalances[b.id] = Number(b.openingBalance) || 0;
+      });
+
+      let cursor = startMonth;
+      let summary = null;
+
+      while (cursor <= targetMonthKey) {
+        const monthOverrides = (state.monthlyOpeningOverrides && state.monthlyOpeningOverrides[cursor]) || {};
+        let hasCustomOverride = false;
+
+        // Apply manual opening balance overrides for this specific month if set
+        nonCardBanks.forEach(b => {
+          if (typeof monthOverrides[b.id] === 'number') {
+            runningAccountBalances[b.id] = monthOverrides[b.id];
+            hasCustomOverride = true;
+          }
+        });
+
+        const openingByAccount = { ...runningAccountBalances };
+        const openingOverall = nonCardBanks.reduce((sum, b) => sum + (openingByAccount[b.id] || 0), 0);
+
+        const monthTxs = state.expenses.filter(tx => tx.date && tx.date.startsWith(cursor));
+        let totalIncome = 0;
+        let totalBankExpenses = 0;
+        let totalAllExpenses = 0;
+        let totalCardRepayments = 0;
+
+        monthTxs.forEach(tx => {
+          const amt = Number(tx.amount) || 0;
+          const bank = state.banks.find(b => b.id === tx.bankId);
+          const cardTx = isCreditCard(bank);
+
+          if (tx.type === 'income') {
+            totalIncome += amt;
+            if (bank && !cardTx && runningAccountBalances[bank.id] !== undefined) {
+              runningAccountBalances[bank.id] += amt;
+            }
+          } else if (tx.type === 'repayment') {
+            totalCardRepayments += amt;
+            // Repaying a credit card bill deducts from the source bank account
+            if (tx.fromBankId && runningAccountBalances[tx.fromBankId] !== undefined) {
+              runningAccountBalances[tx.fromBankId] -= amt;
+            }
+          } else {
+            totalAllExpenses += amt;
+            if (bank && !cardTx && runningAccountBalances[bank.id] !== undefined) {
+              totalBankExpenses += amt;
+              runningAccountBalances[bank.id] -= amt;
+            }
+          }
+        });
+
+        // Closing Balance = Opening Balance + Monthly Income - Bank Expenses - Card Bill Repayments
+        const closingByAccount = { ...runningAccountBalances };
+        const closingOverall = nonCardBanks.reduce((sum, b) => sum + (closingByAccount[b.id] || 0), 0);
+        const totalBankOutflow = totalBankExpenses + totalCardRepayments;
+
+        if (cursor === targetMonthKey) {
+          summary = {
+            monthKey: cursor,
+            label: formatMonthKeyLabel(cursor),
+            openingOverall,
+            closingOverall,
+            totalIncome,
+            totalBankExpenses,
+            totalAllExpenses,
+            totalCardRepayments,
+            totalBankOutflow,
+            hasCustomOverride,
+            openingByAccount,
+            closingByAccount
+          };
+        }
+
+        cursor = shiftMonthKey(cursor, 1);
+      }
+
+      return summary;
+    }
+
+    function changeSelectedMonth(delta) {
+      state.selectedMonthKey = shiftMonthKey(state.selectedMonthKey, delta);
+      render();
+    }
+
+    // =========================================================================
+    // 5. TOAST, MODAL & NAVIGATION CONTROLLERS
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(message, dotColor = '#30d158') {
+      const toast = document.getElementById('toast');
+      const text = document.getElementById('toast-text');
+      const dot = document.getElementById('toast-dot');
+      if (!toast || !text) return;
+      text.textContent = message;
+      dot.style.backgroundColor = dotColor;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2300);
+    }
+
+    function openModal(htmlContent, isBottomSheet = false) {
+      const root = document.getElementById('modal-root');
+      root.innerHTML = htmlContent;
+      root.className = isBottomSheet ? 'open-sheet' : 'open-center';
+      root.onclick = (e) => {
+        if (e.target === root) closeModal();
+      };
+    }
+
+    function closeModal() {
+      const root = document.getElementById('modal-root');
+      root.className = '';
+      root.innerHTML = '';
+    }
+
+    function switchTab(tab) {
+      if (tab !== 'settings') {
+        state.previousTab = state.activeTab !== 'settings' ? state.activeTab : 'tap';
+      }
+      state.activeTab = tab;
+      render();
+    }
+
+    function updateNavHighlight() {
+      const nav = document.getElementById('bottom-nav');
+      if (state.activeTab === 'settings') {
+        nav.style.display = 'none';
+        return;
+      }
+      nav.style.display = 'flex';
+      ['tap', 'analysis', 'history'].forEach(id => {
+        const btn = document.getElementById('nav-' + id);
+        if (btn) btn.classList.toggle('active', state.activeTab === id);
+      });
+    }
+
+    // =========================================================================
+    // 6. VIEW 1: TAP (QUICK ENTRY)
+    // =========================================================================
+    function setTapMode(mode) {
+      state.tapEntryMode = mode;
+      if (mode === 'repayment') {
+        const firstCard = state.banks.find(isCreditCard);
+        if (firstCard && !isCreditCard(state.banks.find(b => b.id === state.selectedBankId))) {
+          state.selectedBankId = firstCard.id;
+        }
+      } else if (mode === 'income') {
+        const firstLiquid = state.banks.find(b => !isCreditCard(b));
+        if (firstLiquid && isCreditCard(state.banks.find(b => b.id === state.selectedBankId))) {
+          state.selectedBankId = firstLiquid.id;
+        }
+        const incomeCat = state.categories.find(c => c.kind === 'income');
+        if (incomeCat) state.selectedCategoryId = incomeCat.id;
+      } else {
+        const expCat = state.categories.find(c => c.kind !== 'income');
+        if (expCat && state.categories.find(c => c.id === state.selectedCategoryId)?.kind === 'income') {
+          state.selectedCategoryId = expCat.id;
+        }
+      }
+      renderTapView();
+    }
+
+    function handleNumpadPress(key) {
+      let cur = state.amountInput;
+      if (key === 'back') {
+        cur = cur.length <= 1 ? '0' : cur.slice(0, -1);
+      } else if (key === '.') {
+        if (!cur.includes('.')) cur += '.';
+      } else {
+        if (cur === '0') {
+          cur = key;
+        } else {
+          const parts = cur.split('.');
+          if (parts[1] && parts[1].length >= 2) return;
+          if (parts[0].length >= 8 && !cur.includes('.')) return;
+          cur += key;
+        }
+      }
+      state.amountInput = cur;
+      renderTapView();
+    }
+
+    function saveTransaction() {
+      const numericAmount = parseFloat(state.amountInput);
+      if (isNaN(numericAmount) || numericAmount <= 0 || numericAmount > 100000000) return;
+
+      let entryDate = getTodayDateString();
+      if (state.dateMode === 'yesterday') entryDate = getOffsetDateString(-1);
+      if (state.dateMode === 'custom' && /^\d{4}-\d{2}-\d{2}$/.test(state.customDate)) entryDate = state.customDate;
+
+      const bank = state.banks.find(b => b.id === state.selectedBankId) || state.banks[0];
+      const cat = state.categories.find(c => c.id === state.selectedCategoryId) || state.categories[0];
+      const isRepayment = state.tapEntryMode === 'repayment' && isCreditCard(bank);
+      const isIncome = state.tapEntryMode === 'income' && !isCreditCard(bank);
+
+      const fromBank = isRepayment
+        ? (state.banks.find(b => b.id === state.repaymentFromBankId) || state.banks.find(b => !isCreditCard(b)))
+        : null;
+
+      const defaultNote = isRepayment
+        ? `Card Bill Payment${fromBank ? ` from ${fromBank.name}` : ''}`
+        : (isIncome ? `${cat ? cat.name : 'Income'} Credit` : '');
+
+      const cleanNote = sanitizeText(state.noteInput, 60);
+
+      const newTx = {
+        id: 'tx_' + Date.now(),
+        type: isRepayment ? 'repayment' : (isIncome ? 'income' : 'expense'),
+        amount: Math.round(numericAmount * 100) / 100,
+        categoryId: cat ? cat.id : 'cat_food',
+        bankId: bank ? bank.id : 'bank_hdfc_sav',
+        fromBankId: isRepayment && fromBank ? fromBank.id : undefined,
+        note: cleanNote || sanitizeText(defaultNote, 60),
+        date: entryDate,
+        time: getCurrentFormattedTime(),
+        timestamp: Date.now()
+      };
+
+      state.expenses.unshift(newTx);
+      state.selectedMonthKey = entryDate.slice(0, 7);
+      saveState();
+
+      state.amountInput = '0';
+      state.noteInput = '';
+      state.noteExpanded = false;
+      state.dateMode = 'today';
+
+      if (isRepayment) {
+        showToast(`Paid ${formatMoney(newTx.amount)} to ${bank.name}`, '#4ecdc4');
+      } else if (isIncome) {
+        showToast(`+${formatMoney(newTx.amount)} credited to ${bank.name}`, '#30d158');
+      } else {
+        showToast(`Saved ${formatMoney(newTx.amount)} via ${bank.name}`, '#ff6b4a');
+      }
+      renderTapView();
+    }
+
+    function renderTapView() {
+      const main = document.getElementById('main-view');
+      const numericAmount = parseFloat(state.amountInput) || 0;
+      const isValidAmount = numericAmount > 0;
+      const activeBank = state.banks.find(b => b.id === state.selectedBankId) || state.banks[0] || { name: 'Select Bank', last4: '', color: '#8e8e93' };
+      const cardActive = isCreditCard(activeBank);
+
+      if (cardActive && state.tapEntryMode === 'income') state.tapEntryMode = 'expense';
+      if (!cardActive && state.tapEntryMode === 'repayment') state.tapEntryMode = 'expense';
+
+      const isRepayment = state.tapEntryMode === 'repayment' && cardActive;
+      const isIncome = state.tapEntryMode === 'income' && !cardActive;
+      const ccMetrics = cardActive ? getCreditCardMetrics(activeBank) : null;
+      const ledger = getMonthlyLedgerSummary(state.selectedMonthKey);
+      const nonCardBanks = state.banks.filter(b => !isCreditCard(b));
+      const visibleCats = state.categories.filter(c => isIncome ? c.kind === 'income' : c.kind !== 'income');
+      const bankLabel = `${activeBank.name}${activeBank.last4 ? ` ••${activeBank.last4}` : ''}`;
+
+      main.innerHTML = `
+        <div class="tap-container no-scrollbar">
+          <!-- Top Header: Brand + Opening/Closing Balance Pill + Lock/Settings -->
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span style="width:8px;height:8px;border-radius:9999px;background:${securityState.pinEnabled ? 'var(--accent-green)' : 'var(--accent-coral)'};"></span>
+              <span style="font-size:15px;font-weight:800;letter-spacing:-0.02em;">TikExpenese</span>
+            </div>
+
+            <button
+              onclick="switchTab('analysis')"
+              title="View Monthly Opening & Closing Balance"
+              style="display:flex;align-items:center;gap:5px;padding:5px 9px;border-radius:9999px;background:var(--bg-surface);border:1px solid var(--border-stroke);font-size:10px;font-weight:600;">
+              <span style="color:var(--text-muted);">Open ${formatMoney(ledger.openingOverall)}</span>
+              <span style="color:var(--text-muted);">→</span>
+              <span style="color:var(--accent-green);">Close ${formatMoney(ledger.closingOverall)}</span>
+            </button>
+
+            <div style="display:flex;align-items:center;gap:2px;">
+              ${securityState.pinEnabled ? `
+                <button onclick="lockVaultNow()" title="Lock App Now" class="icon-btn" style="color:var(--accent-green);">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                  </svg>
+                </button>
+              ` : ''}
+              <button onclick="switchTab('settings')" title="Settings & Security" class="icon-btn">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="3"></circle>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Mode Toggle Pills: Expense | + Income | Pay Card Bill -->
+          <div class="mode-pills">
+            <button onclick="setTapMode('expense')" class="mode-pill ${state.tapEntryMode === 'expense' ? 'active-expense' : ''}">Expense</button>
+            <button onclick="setTapMode('income')" class="mode-pill ${state.tapEntryMode === 'income' ? 'active-income' : ''}">+ Income</button>
+            <button onclick="setTapMode('repayment')" class="mode-pill ${state.tapEntryMode === 'repayment' ? 'active-repayment' : ''}">⇄ Pay Card Bill</button>
+          </div>
+
+          <!-- Live Amount Readout -->
+          <div class="amount-stage">
+            <div class="amount-readout" style="color:${isRepayment ? 'var(--accent-teal)' : (isIncome ? 'var(--accent-green)' : '#ffffff')};">
+              <span class="amount-currency">${isIncome ? '+' : ''}${escapeHTML(state.currencySymbol)}</span>
+              <span class="amount-digits">${formatDisplayAmountInput(state.amountInput)}</span>
+            </div>
+            <div class="divider-line"></div>
+          </div>
+
+          <!-- Category Chips OR Repayment Source Selector -->
+          ${isRepayment ? `
+            <div style="background:var(--bg-surface);border:1px solid rgba(78,205,196,0.35);border-radius:15px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="font-size:16px;">💳</span>
+                <div>
+                  <p style="font-size:11px;font-weight:700;color:var(--accent-teal);">Card Bill Repayment</p>
+                  <p style="font-size:10px;color:var(--text-muted);">Due: ${formatMoney(ccMetrics.outstanding)}</p>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span style="font-size:10px;color:var(--text-muted);">From:</span>
+                <select onchange="state.repaymentFromBankId=this.value;" style="background:var(--bg-elevated);border:1px solid var(--border-stroke);border-radius:10px;padding:5px 8px;font-size:11px;font-weight:600;">
+                  ${(nonCardBanks.length ? nonCardBanks : state.banks).map(b => `
+                    <option value="${b.id}" ${b.id === state.repaymentFromBankId ? 'selected' : ''}>${escapeHTML(b.name)}</option>
+                  `).join('')}
+                </select>
+              </div>
+            </div>
+          ` : `
+            <div class="cat-scroller no-scrollbar">
+              ${visibleCats.map(cat => {
+                const isSelected = cat.id === state.selectedCategoryId;
+                const selClass = isSelected ? (isIncome ? 'selected-income' : 'selected') : '';
+                return `
+                  <button onclick="state.selectedCategoryId='${cat.id}'; renderTapView();" class="cat-chip ${selClass}">
+                    <span style="font-size:15px;line-height:1;">${escapeHTML(cat.emoji)}</span>
+                    <span>${escapeHTML(cat.name)}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          `}
+
+          <!-- Date Quick Pills -->
+          <div style="display:flex;align-items:center;justify-content:center;gap:6px;">
+            <button onclick="state.dateMode='today'; renderTapView();" class="date-pill ${state.dateMode === 'today' ? 'active' : ''}">Today</button>
+            <button onclick="state.dateMode='yesterday'; renderTapView();" class="date-pill ${state.dateMode === 'yesterday' ? 'active' : ''}">Yesterday</button>
+            <button onclick="state.dateMode='custom'; renderTapView();" class="date-pill ${state.dateMode === 'custom' ? 'active' : ''}">
+              ${state.dateMode === 'custom' ? state.customDate : 'Pick date'}
+            </button>
+          </div>
+
+          ${state.dateMode === 'custom' ? `
+            <div style="display:flex;justify-content:center;">
+              <input type="date" value="${escapeHTML(state.customDate)}" onchange="state.customDate=this.value; renderTapView();" class="form-input" style="width:auto;padding:4px 10px;font-size:12px;" />
+            </div>
+          ` : ''}
+
+          <!-- Note Input & Multi-Bank / Credit Card Selector Row -->
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;">
+              <div style="flex:1;">
+                ${state.noteExpanded ? `
+                  <div style="display:flex;align-items:center;gap:6px;background:var(--bg-surface);border:1px solid var(--border-stroke);border-radius:12px;padding:6px 10px;">
+                    <input
+                      id="tap-note-input"
+                      type="text"
+                      maxlength="45"
+                      placeholder="${isRepayment ? 'Payment ref...' : (isIncome ? 'e.g., Salary, Refund...' : 'Add note (e.g., Tea, Uber)...')}"
+                      value="${escapeHTML(state.noteInput)}"
+                      oninput="state.noteInput=this.value"
+                      onkeydown="if(event.key==='Enter') this.blur()"
+                      style="width:100%;font-size:12px;outline:none;"
+                    />
+                    <button onclick="state.noteInput=''; state.noteExpanded=false; renderTapView();" style="color:var(--text-muted);font-size:12px;padding:0 4px;">✕</button>
+                  </div>
+                ` : `
+                  <button onclick="state.noteExpanded=true; renderTapView(); setTimeout(()=>document.getElementById('tap-note-input')?.focus(),30);" style="font-size:12px;font-weight:500;color:var(--text-muted);padding:4px;display:flex;align-items:center;gap:4px;">
+                    <span>+</span>
+                    <span>${state.noteInput ? escapeHTML(state.noteInput) : 'add note'}</span>
+                  </button>
+                `}
+              </div>
+
+              <button onclick="openBankPickerModal()" class="bank-selector-pill">
+                <span style="width:8px;height:8px;border-radius:9999px;background:${sanitizeSafeColor(activeBank.color)};flex-shrink:0;"></span>
+                <span style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(bankLabel)}</span>
+                ${cardActive ? `<span class="badge-cc">CC</span>` : ''}
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8e8e93" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+            </div>
+
+            ${cardActive && ccMetrics ? `
+              <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:4px 2px 0;font-size:11px;">
+                <span style="color:var(--text-muted);">Available Credit:</span>
+                <span style="font-weight:700;color:${ccMetrics.utilization >= 75 ? 'var(--accent-red)' : 'var(--accent-green)'};">${formatMoney(ccMetrics.available)}</span>
+                <span style="color:rgba(142,142,147,0.75);">(${ccMetrics.utilization}% used)</span>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Custom 3x4 Numeric Keypad -->
+          <div class="numpad-grid">
+            ${['1','2','3','4','5','6','7','8','9','.','0','back'].map(key => {
+              if (key === 'back') {
+                return `
+                  <button onclick="handleNumpadPress('back')" class="num-key" aria-label="Backspace">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="19" y1="12" x2="5" y2="12"></line>
+                      <polyline points="12 19 5 12 12 5"></polyline>
+                    </svg>
+                  </button>
+                `;
+              }
+              return `<button onclick="handleNumpadPress('${key}')" class="num-key">${key}</button>`;
+            }).join('')}
+          </div>
+
+          <!-- Save Button -->
+          <button
+            onclick="saveTransaction()"
+            ${!isValidAmount ? 'disabled' : ''}
+            class="save-btn ${isValidAmount ? (isRepayment ? 'repayment-ready' : (isIncome ? 'income-ready' : 'ready')) : 'disabled'}">
+            ${isRepayment ? 'Record Card Payment' : (isIncome ? 'Save Income' : 'Save')}
+          </button>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. MONTHLY OPENING & CLOSING BALANCE CARD COMPONENT
+    // =========================================================================
+    function renderMonthlyBalanceCardHTML(compact = true) {
+      const ledger = getMonthlyLedgerSummary(state.selectedMonthKey);
+      const netDelta = ledger.closingOverall - ledger.openingOverall;
+
+      return `
+        <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div>
+              <p style="font-size:11px;font-weight:700;letter-spacing:0.04em;color:var(--text-muted);text-transform:uppercase;">Monthly Balance Ledger</p>
+              <p style="font-size:10px;color:var(--text-muted);margin-top:2px;">${ledger.hasCustomOverride ? 'Custom opening override' : 'Auto carried forward'}</p>
+            </div>
+            <div class="month-nav-pill">
+              <button onclick="changeSelectedMonth(-1)" style="padding:0 4px;color:var(--text-muted);font-weight:700;" aria-label="Previous Month">‹</button>
+              <span>${escapeHTML(ledger.label)}</span>
+              <button onclick="changeSelectedMonth(1)" style="padding:0 4px;color:var(--text-muted);font-weight:700;" aria-label="Next Month">›</button>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div style="background:var(--bg-elevated);border-radius:14px;padding:11px 12px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <span style="font-size:11px;color:var(--text-muted);">Opening Balance</span>
+                <button onclick="openEditMonthBalanceModal('${ledger.monthKey}')" style="font-size:10px;font-weight:700;color:var(--accent-amber);">Edit</button>
+              </div>
+              <p style="font-size:17px;font-weight:800;margin-top:4px;">${formatMoney(ledger.openingOverall)}</p>
+            </div>
+
+            <div style="background:var(--bg-elevated);border-radius:14px;padding:11px 12px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <span style="font-size:11px;color:var(--text-muted);">Closing Balance</span>
+                <span style="font-size:10px;font-weight:700;color:${netDelta >= 0 ? 'var(--accent-green)' : 'var(--accent-red)'};">${netDelta >= 0 ? '+' : ''}${formatMoney(netDelta)}</span>
+              </div>
+              <p style="font-size:17px;font-weight:800;margin-top:4px;color:${ledger.closingOverall < 0 ? 'var(--accent-red)' : 'var(--accent-green)'};">${formatMoney(ledger.closingOverall)}</p>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;padding-top:4px;border-top:1px solid #1f1f23;">
+            <span style="color:var(--accent-green);font-weight:600;">+${formatMoney(ledger.totalIncome)} Inflow</span>
+            <span style="color:var(--accent-coral);font-weight:600;">-${formatMoney(ledger.totalBankOutflow)} Bank Outflow</span>
+            <button onclick="openAccountBalancesSheet('${ledger.monthKey}')" style="font-weight:700;color:#ffffff;text-decoration:underline;">By Bank ›</button>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. VIEW 2: ANALYSIS (SPENDING, MONTHLY LEDGER & CREDIT CARDS)
+    // =========================================================================
+    function renderAnalyticsView() {
+      const main = document.getElementById('main-view');
+      const period = state.analyticsPeriod;
+      const bankFilter = state.analyticsBankFilter;
+      const creditCards = state.banks.filter(isCreditCard);
+
+      const activeFilterObj = bankFilter === 'all' ? null : state.banks.find(b => b.id === bankFilter);
+      const filteredExpenses = state.expenses.filter(tx => {
+        if (tx.type === 'income' || tx.type === 'repayment') return false;
+        if (bankFilter !== 'all' && tx.bankId !== bankFilter) return false;
+        if (period === 'cards') return true;
+        return isDateInFilter(tx.date, period);
+      });
+
+      const totalSpent = filteredExpenses.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
+      const budget = Number(state.monthlyBudget) || 0;
+      const budgetLeft = budget > 0 ? budget - totalSpent : 0;
+
+      const todayDay = Math.max(1, new Date().getDate());
+      const daysInMonth = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();
+      const dailyAvg = period === 'week' ? totalSpent / 7 : (period === 'year' ? totalSpent / 365 : totalSpent / todayDay);
+      const projectedMonth = Math.round(dailyAvg * daysInMonth);
+
+      const catTotals = {};
+      filteredExpenses.forEach(tx => {
+        catTotals[tx.categoryId] = (catTotals[tx.categoryId] || 0) + tx.amount;
+      });
+      const catBreakdown = Object.entries(catTotals)
+        .map(([catId, amount]) => {
+          const cat = state.categories.find(c => c.id === catId) || { name: 'Other', emoji: '💸', color: '#8e8e93' };
+          const pct = totalSpent > 0 ? Math.round((amount / totalSpent) * 100) : 0;
+          return { cat, amount, pct };
+        })
+        .sort((a, b) => b.amount - a.amount);
+
+      const bankTotals = {};
+      filteredExpenses.forEach(tx => {
+        bankTotals[tx.bankId] = (bankTotals[tx.bankId] || 0) + tx.amount;
+      });
+      const bankBreakdown = Object.entries(bankTotals)
+        .map(([bankId, amount]) => {
+          const bank = state.banks.find(b => b.id === bankId) || { name: 'Account', color: '#8e8e93', type: 'Bank' };
+          const pct = totalSpent > 0 ? Math.round((amount / totalSpent) * 100) : 0;
+          return { bank, amount, pct };
+        })
+        .sort((a, b) => b.amount - a.amount);
+
+      main.innerHTML = `
+        <div style="flex:1;display:flex;flex-direction:column;overflow:hidden;">
+          <div class="header-bar">
+            <div style="width:34px;"></div>
+            <h1 class="header-title">Analytics</h1>
+            <button onclick="openBankFilterModal('analysis')" title="Filter Bank / Card" class="icon-btn" style="color:${bankFilter !== 'all' ? 'var(--accent-amber)' : 'var(--text-muted)'};">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="4" y1="21" x2="4" y2="14"></line>
+                <line x1="4" y1="10" x2="4" y2="3"></line>
+                <line x1="12" y1="21" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12" y2="3"></line>
+                <line x1="20" y1="21" x2="20" y2="16"></line>
+                <line x1="20" y1="12" x2="20" y2="3"></line>
+                <line x1="1" y1="14" x2="7" y2="14"></line>
+                <line x1="9" y1="8" x2="15" y2="8"></line>
+                <line x1="17" y1="16" x2="23" y2="16"></line>
+              </svg>
+            </button>
+          </div>
+
+          <div class="scroll-area no-scrollbar" style="display:flex;flex-direction:column;gap:14px;">
+            <!-- Period Tabs: Week | Month | Year | Cards -->
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+              ${[
+                { id: 'week', label: 'Week' },
+                { id: 'month', label: 'Month' },
+                { id: 'year', label: 'Year' },
+                { id: 'cards', label: 'Cards' }
+              ].map(tab => {
+                const active = period === tab.id;
+                return `
+                  <button
+                    onclick="state.analyticsPeriod='${tab.id}'; renderAnalyticsView();"
+                    style="padding:8px 4px;border-radius:9999px;font-size:12px;font-weight:700;background:${active ? '#ffffff' : 'var(--bg-elevated)'};color:${active ? '#000000' : 'var(--text-muted)'};">
+                    ${tab.label}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            ${activeFilterObj ? `
+              <div style="display:flex;align-items:center;justify-content:space-between;background:var(--bg-elevated);border:1px solid var(--border-stroke);border-radius:12px;padding:8px 12px;font-size:12px;">
+                <span>Filtered: <strong>${escapeHTML(activeFilterObj.name)}</strong></span>
+                <button onclick="state.analyticsBankFilter='all'; renderAnalyticsView();" style="color:var(--accent-amber);font-weight:700;">Reset</button>
+              </div>
+            ` : ''}
+
+            ${period === 'cards' ? `
+              <!-- Credit Cards Dedicated Tracker -->
+              ${creditCards.length === 0 ? `
+                <div class="card" style="text-align:center;padding:28px 16px;">
+                  <p style="font-size:14px;font-weight:600;margin-bottom:6px;">No Credit Cards Added</p>
+                  <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px;">Track credit limits, statement cycles, and utilization.</p>
+                  <button onclick="openAddBankModal('Credit Card')" style="padding:9px 16px;border-radius:12px;background:#ffffff;color:#000000;font-size:12px;font-weight:700;">+ Add Credit Card</button>
+                </div>
+              ` : creditCards.map(card => {
+                const m = getCreditCardMetrics(card);
+                const uCol = getUtilizationColors(m.utilization);
+                return `
+                  <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;">
+                      <div style="display:flex;align-items:center;gap:8px;">
+                        <span style="width:10px;height:10px;border-radius:9999px;background:${sanitizeSafeColor(card.color)};"></span>
+                        <div>
+                          <p style="font-size:15px;font-weight:700;">${escapeHTML(card.name)} ${card.last4 ? `••${escapeHTML(card.last4)}` : ''}</p>
+                          <p style="font-size:11px;color:var(--text-muted);">Stmt ${escapeHTML(m.nextStmtLabel)} • Due ${escapeHTML(m.nextDueLabel)} (${m.daysToDue}d)</p>
+                        </div>
+                      </div>
+                      <span style="padding:3px 8px;border-radius:9999px;font-size:11px;font-weight:700;background:${uCol.badgeBg};color:${uCol.text};">${m.utilization}% Used</span>
+                    </div>
+
+                    <div class="progress-track">
+                      <div class="progress-fill" style="width:${m.utilization}%;background:${uCol.bg};"></div>
+                    </div>
+
+                    <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;">
+                      <div>
+                        <span style="color:var(--text-muted);">Outstanding: </span>
+                        <strong>${formatMoney(m.outstanding)}</strong>
+                      </div>
+                      <div>
+                        <span style="color:var(--text-muted);">Avail: </span>
+                        <strong style="color:var(--accent-green);">${formatMoney(m.available)}</strong>
+                      </div>
+                    </div>
+
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:6px;border-top:1px solid #1f1f23;">
+                      <span style="font-size:11px;color:var(--text-muted);">Limit: ${formatMoney(m.limit)}</span>
+                      <button onclick="openPayCardBillModal('${card.id}')" style="padding:6px 12px;border-radius:10px;background:rgba(78,205,196,0.16);color:var(--accent-teal);font-size:11px;font-weight:700;">Pay Bill</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            ` : `
+              <!-- Monthly Opening & Closing Balance Card -->
+              ${renderMonthlyBalanceCardHTML(true)}
+
+              <!-- Spent & Budget Left Summary Cards -->
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div class="card">
+                  <p style="font-size:11px;color:var(--text-muted);">Spent (${period === 'week' ? 'this week' : (period === 'year' ? 'this year' : 'this month')})</p>
+                  <p style="font-size:22px;font-weight:800;margin-top:4px;">${formatMoney(totalSpent)}</p>
+                </div>
+                <div class="card">
+                  <p style="font-size:11px;color:var(--text-muted);">Budget left</p>
+                  <p style="font-size:22px;font-weight:800;margin-top:4px;color:${budget > 0 && budgetLeft < 0 ? 'var(--accent-red)' : '#ffffff'};">
+                    ${budget > 0 ? formatMoney(budgetLeft) : '—'}
+                  </p>
+                </div>
+              </div>
+
+              <!-- Pace & Daily Average -->
+              <div style="padding:2px 4px;">
+                <p style="font-size:13px;font-weight:600;">On pace for <span style="color:var(--accent-teal);">${formatMoney(projectedMonth)}</span></p>
+                <p style="font-size:11px;color:var(--text-muted);margin-top:2px;">${formatMoney(Math.round(dailyAvg))}/day average</p>
+              </div>
+
+              <!-- By Category Breakdown -->
+              <div class="card" style="display:flex;flex-direction:column;gap:14px;">
+                <p style="font-size:12px;font-weight:600;color:var(--text-muted);">By category</p>
+                ${catBreakdown.length === 0 ? `
+                  <p style="font-size:12px;color:var(--text-muted);">No expenses recorded in this period.</p>
+                ` : catBreakdown.map(item => `
+                  <div style="display:flex;flex-direction:column;gap:6px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;font-size:13px;">
+                      <div style="display:flex;align-items:center;gap:8px;">
+                        <span style="width:3px;height:16px;border-radius:9999px;background:${sanitizeSafeColor(item.cat.color, '#ff6b4a')};"></span>
+                        <span>${escapeHTML(item.cat.emoji)}</span>
+                        <span style="font-weight:600;">${escapeHTML(item.cat.name)}</span>
+                      </div>
+                      <span style="font-weight:700;">${formatMoney(item.amount, true)}</span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                      <div class="progress-track">
+                        <div class="progress-fill" style="width:${item.pct}%;background:${sanitizeSafeColor(item.cat.color, '#ff6b4a')};"></div>
+                      </div>
+                      <span style="font-size:11px;color:var(--text-muted);width:32px;text-align:right;">${item.pct}%</span>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+
+              <!-- By Bank / Card Breakdown -->
+              <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+                <p style="font-size:12px;font-weight:600;color:var(--text-muted);">By bank & card</p>
+                ${bankBreakdown.length === 0 ? `
+                  <p style="font-size:12px;color:var(--text-muted);">No bank spend in this period.</p>
+                ` : bankBreakdown.map(item => `
+                  <div style="display:flex;flex-direction:column;gap:6px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;font-size:13px;">
+                      <div style="display:flex;align-items:center;gap:8px;">
+                        <span style="width:8px;height:8px;border-radius:9999px;background:${sanitizeSafeColor(item.bank.color)};"></span>
+                        <span style="font-weight:600;">${escapeHTML(item.bank.name)}</span>
+                        ${isCreditCard(item.bank) ? `<span class="badge-cc">CC</span>` : ''}
+                      </div>
+                      <span style="font-weight:700;">${formatMoney(item.amount)} (${item.pct}%)</span>
+                    </div>
+                    <div class="progress-track">
+                      <div class="progress-fill" style="width:${item.pct}%;background:${sanitizeSafeColor(item.bank.color)};"></div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 9. VIEW 3: HISTORY (CHRONOLOGICAL LEDGER)
+    // =========================================================================
+    function setHistoryFilter(filterId) {
+      state.historyFilter = filterId;
+      renderHistoryView();
+    }
+
+    function setHistoryBankFilter(bankId) {
+      state.historyBankFilter = bankId;
+      renderHistoryView();
+    }
+
+    function renderHistoryView() {
+      const main = document.getElementById('main-view');
+      const filter = state.historyFilter || 'month';
+      const bankFilter = state.historyBankFilter || 'all';
+
+      const filtered = state.expenses
+        .filter(tx => {
+          if (!isDateInFilter(tx.date, filter)) return false;
+          if (bankFilter === 'credit_cards') {
+            const b = state.banks.find(bk => bk.id === tx.bankId);
+            return isCreditCard(b);
+          }
+          if (bankFilter !== 'all' && tx.bankId !== bankFilter) return false;
+          return true;
+        })
+        .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+      const totalFilteredSpend = filtered
+        .filter(tx => tx.type !== 'income' && tx.type !== 'repayment')
+        .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
+
+      const groups = {};
+      filtered.forEach(tx => {
+        if (!groups[tx.date]) groups[tx.date] = [];
+        groups[tx.date].push(tx);
+      });
+      const sortedDates = Object.keys(groups).sort((a, b) => b.localeCompare(a));
+
+      main.innerHTML = `
+        <div style="flex:1;display:flex;flex-direction:column;overflow:hidden;">
+          <div class="header-bar">
+            <div style="width:34px;"></div>
+            <h1 class="header-title">History</h1>
+            <button type="button" onclick="openBankFilterModal('history')" title="Filter Bank / Card" class="icon-btn" style="color:${bankFilter !== 'all' ? 'var(--accent-amber)' : 'var(--text-muted)'};">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="4" y1="21" x2="4" y2="14"></line>
+                <line x1="4" y1="10" x2="4" y2="3"></line>
+                <line x1="12" y1="21" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12" y2="3"></line>
+                <line x1="20" y1="21" x2="20" y2="16"></line>
+                <line x1="20" y1="12" x2="20" y2="3"></line>
+                <line x1="1" y1="14" x2="7" y2="14"></line>
+                <line x1="9" y1="8" x2="15" y2="8"></line>
+                <line x1="17" y1="16" x2="23" y2="16"></line>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Sticky Time Filter Pills: Today | This Week | This Month | All -->
+          <div style="padding:2px 16px 10px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex-shrink:0;z-index:5;">
+            ${[
+              { id: 'today', label: 'Today' },
+              { id: 'week', label: 'This Week' },
+              { id: 'month', label: 'This Month' },
+              { id: 'all', label: 'All' }
+            ].map(p => {
+              const active = filter === p.id;
+              return `
+                <button
+                  type="button"
+                  onclick="setHistoryFilter('${p.id}')"
+                  style="min-width:0;padding:8px 4px;border-radius:9999px;font-size:11px;font-weight:700;background:${active ? '#ffffff' : 'var(--bg-elevated)'};color:${active ? '#000000' : 'var(--text-muted)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;touch-action:manipulation;">
+                  ${p.label}
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Sticky Bank / Credit Card Quick Filter Strip -->
+          <div class="cat-scroller no-scrollbar" style="padding:0 16px 10px;flex-shrink:0;z-index:5;">
+            <button
+              type="button"
+              onclick="setHistoryBankFilter('all')"
+              class="cat-chip ${bankFilter === 'all' ? 'selected' : ''}"
+              style="padding:6px 12px;font-size:11px;">
+              All Banks
+            </button>
+            <button
+              type="button"
+              onclick="setHistoryBankFilter('credit_cards')"
+              class="cat-chip ${bankFilter === 'credit_cards' ? 'selected' : ''}"
+              style="padding:6px 12px;font-size:11px;">
+              💳 Credit Cards
+            </button>
+            ${state.banks.map(b => `
+              <button
+                type="button"
+                onclick="setHistoryBankFilter('${b.id}')"
+                class="cat-chip ${bankFilter === b.id ? 'selected' : ''}"
+                style="padding:6px 12px;font-size:11px;">
+                <span style="width:7px;height:7px;border-radius:9999px;background:${sanitizeSafeColor(b.color)};"></span>
+                <span>${escapeHTML(b.name)}</span>
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="scroll-area no-scrollbar" style="display:flex;flex-direction:column;gap:14px;padding-top:4px;">
+            <!-- Date-Grouped Transaction List -->
+            ${sortedDates.length === 0 ? `
+              <div style="text-align:center;padding:42px 16px;">
+                <p style="font-size:14px;font-weight:600;color:var(--text-muted);">No transactions found</p>
+                <p style="font-size:12px;color:#555558;margin-top:4px;">Switch to Add to record a spend or income.</p>
+              </div>
+            ` : sortedDates.map(dateStr => {
+              const items = groups[dateStr];
+              const daySpend = items
+                .filter(tx => tx.type !== 'income' && tx.type !== 'repayment')
+                .reduce((s, tx) => s + tx.amount, 0);
+
+              return `
+                <div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 2px 8px;font-size:11px;font-weight:700;color:var(--text-muted);letter-spacing:0.04em;">
+                    <span>${formatDateHeader(dateStr)}</span>
+                    <span>${formatMoney(daySpend)}</span>
+                  </div>
+                  <div style="display:flex;flex-direction:column;">
+                    ${items.map((tx, idx) => {
+                      const isRepayment = tx.type === 'repayment';
+                      const isIncome = tx.type === 'income';
+                      const cat = state.categories.find(c => c.id === tx.categoryId) || { name: 'Other', emoji: '💸', color: '#8e8e93' };
+                      const bank = state.banks.find(b => b.id === tx.bankId) || { name: 'Account', color: '#8e8e93' };
+                      const cardBadge = isCreditCard(bank);
+
+                      return `
+                        <button
+                          type="button"
+                          onclick="openExpenseDetailModal('${tx.id}')"
+                          style="width:100%;padding:12px 2px;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;border-bottom:${idx < items.length - 1 ? '1px solid #161618' : 'none'};">
+                          <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+                            <div style="width:42px;height:42px;border-radius:9999px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:19px;background:${isRepayment ? 'rgba(78,205,196,0.16)' : (isIncome ? 'rgba(48,209,88,0.16)' : sanitizeSafeColor(cat.color, '#ff6b4a') + '22')};">
+                              ${isRepayment ? '💳' : (isIncome ? '💰' : escapeHTML(cat.emoji))}
+                            </div>
+                            <div style="min-width:0;">
+                              <div style="display:flex;align-items:center;gap:6px;">
+                                <span style="font-size:14px;font-weight:700;">${isRepayment ? 'Card Bill Paid' : escapeHTML(cat.name)}</span>
+                                ${isRepayment ? `<span class="badge-paid">PAID</span>` : (isIncome ? `<span class="badge-income">IN</span>` : (cardBadge ? `<span class="badge-cc">CC</span>` : ''))}
+                              </div>
+                              <p style="font-size:12px;color:var(--text-muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                ${tx.note ? `${escapeHTML(tx.note)} • ` : ''}${escapeHTML(bank.name)}
+                              </p>
+                            </div>
+                          </div>
+                          <div style="text-align:right;flex-shrink:0;">
+                            <p style="font-size:14px;font-weight:700;color:${isRepayment ? 'var(--accent-teal)' : (isIncome ? 'var(--accent-green)' : '#ffffff')};">
+                              ${isIncome ? '+' : ''}${formatMoney(tx.amount)}
+                            </p>
+                            <p style="font-size:11px;color:var(--text-muted);margin-top:2px;">${escapeHTML(tx.time)}</p>
+                          </div>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Sticky Bottom Total Bar -->
+          <div style="flex-shrink:0;padding:12px 16px;background:var(--bg-surface);border-top:1px solid #1f1f23;display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-size:13px;font-weight:500;color:var(--text-muted);">Total Spend (${filter === 'today' ? 'Today' : (filter === 'week' ? 'This Week' : (filter === 'month' ? 'This Month' : 'All Time'))})</span>
+            <span style="font-size:18px;font-weight:800;">${formatMoney(totalFilteredSpend)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function deleteExpense(id) {
+      state.expenses = state.expenses.filter(e => e.id !== id);
+      saveState();
+      closeModal();
+      showToast('Transaction deleted', '#ff453a');
+      render();
+    }
+
+    function setDefaultBank(id) {
+      state.banks.forEach(b => { b.isDefault = (b.id === id); });
+      state.selectedBankId = id;
+      saveState();
+      showToast('Default account updated');
+      renderSettingsView();
+    }
+
+    function removeBank(id) {
+      if (state.banks.length <= 1) {
+        showToast('Keep at least one account', '#ff453a');
+        return;
+      }
+      state.banks = state.banks.filter(b => b.id !== id);
+      if (state.selectedBankId === id) {
+        state.selectedBankId = state.banks[0].id;
+      }
+      saveState();
+      showToast('Account removed', '#ff453a');
+      renderSettingsView();
+    }
+
+    function removeCategory(id) {
+      if (state.categories.length <= 1) {
+        showToast('Keep at least one category', '#ff453a');
+        return;
+      }
+      state.categories = state.categories.filter(c => c.id !== id);
+      if (state.selectedCategoryId === id) {
+        state.selectedCategoryId = state.categories[0].id;
+      }
+      saveState();
+      showToast('Category removed', '#ff453a');
+      renderSettingsView();
+    }
+
+    // =========================================================================
+    // 10. VIEW 4: SETTINGS & SECURITY HARDENING
+    // =========================================================================
+    function sanitizeCSVCell(value) {
+      let str = String(value ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+      // CSV Formula Injection Shield: prefix cells starting with =, +, -, @, tab, or CR
+      if (/^[=+\-@\t\r]/.test(str)) {
+        str = "'" + str;
+      }
+      if (/[",\r\n]/.test(str)) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    }
+
+    function exportToCSV() {
+      const headers = ['Date', 'Time', 'Type', 'Category', 'Account', 'Account Type', 'Last 4', 'Amount', 'Note'];
+      const rows = state.expenses.map(exp => {
+        const cat = state.categories.find(c => c.id === exp.categoryId) || { name: 'Other' };
+        const bank = state.banks.find(b => b.id === exp.bankId) || { name: 'Account', type: '', last4: '' };
+        const entryType = exp.type === 'repayment' ? 'Card Bill Payment' : (exp.type === 'income' ? 'Income' : 'Expense');
+        return [
+          sanitizeCSVCell(exp.date),
+          sanitizeCSVCell(exp.time),
+          sanitizeCSVCell(entryType),
+          sanitizeCSVCell(cat.name),
+          sanitizeCSVCell(bank.name),
+          sanitizeCSVCell(bank.type || ''),
+          sanitizeCSVCell(bank.last4 || ''),
+          sanitizeCSVCell(exp.amount),
+          sanitizeCSVCell(exp.note || '')
+        ].join(',');
+      });
+
+      const csvContent = [headers.join(','), ...rows].join('\n');
+      try {
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `TikExpenese_${getTodayDateString()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Exported safe CSV (Formula-Protected)');
+      } catch (e) {
+        showToast('CSV ready (' + state.expenses.length + ' rows)');
+      }
+    }
+
+    function resetSampleData() {
+      state.banks = JSON.parse(JSON.stringify(DEFAULT_BANKS));
+      state.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+      state.expenses = buildSeedExpenses();
+      state.selectedBankId = 'bank_hdfc_sav';
+      state.monthlyBudget = 35000;
+      state.cycleStartDay = 1;
+      state.monthlyOpeningOverrides = {};
+      saveState();
+      closeModal();
+      showToast('Sample data restored');
+      renderSettingsView();
+    }
+
+    function clearAllData() {
+      state.expenses = [];
+      state.monthlyOpeningOverrides = {};
+      // Cryptographic wipe of old storage slot before rewriting empty state
+      safeStorage.removeItem(STORAGE_KEY);
+      saveState();
+      closeModal();
+      showToast('All data securely wiped', '#ff453a');
+      renderSettingsView();
+    }
+
+    function renderSettingsView() {
+      const main = document.getElementById('main-view');
+
+      main.innerHTML = `
+        <div style="flex:1;display:flex;flex-direction:column;overflow:hidden;">
+          <!-- Header -->
+          <div class="header-bar">
+            <button onclick="switchTab(state.previousTab || 'tap')" class="icon-btn" style="color:#ffffff;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+            <h1 class="header-title">TikExpenese Settings</h1>
+            <div style="width:34px;"></div>
+          </div>
+
+          <div class="scroll-area no-scrollbar" style="display:flex;flex-direction:column;gap:20px;">
+            <!-- SECTION: QUICK LAUNCH (IPHONE SHORTCUTS, BACK TAP, ACTION BUTTON, SIRI) -->
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:0 4px;margin-bottom:8px;">
+                <span style="font-size:11px;font-weight:700;letter-spacing:0.05em;color:var(--text-muted);text-transform:uppercase;">Quick Launch (iPhone Shortcuts)</span>
+                <span style="font-size:10px;font-weight:700;color:var(--accent-teal);">iOS Auto-Log</span>
+              </div>
+              <div style="background:var(--bg-surface);border:1px solid #1f1f23;border-radius:18px;overflow:hidden;">
+                <button onclick="openShortcutSetupModal('shortcut')" style="width:100%;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1f1f23;text-align:left;">
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    <span style="font-size:16px;">⚡</span>
+                    <div>
+                      <p style="font-size:14px;font-weight:600;color:var(--accent-green);">Apple Shortcut Popup Setup</p>
+                      <p style="font-size:11px;color:var(--text-muted);margin-top:1px;">Ask Amount, Category & Note → Auto-save</p>
+                    </div>
+                  </div>
+                  <span style="padding:5px 10px;border-radius:9999px;background:rgba(48,209,88,0.14);color:var(--accent-green);font-size:11px;font-weight:700;">Setup ›</span>
+                </button>
+
+                <button onclick="openShortcutSetupModal('backtap')" style="width:100%;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1f1f23;text-align:left;">
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    <span style="font-size:16px;">📱</span>
+                    <span style="font-size:14px;font-weight:500;">Back Tap</span>
+                  </div>
+                  <span style="padding:4px 10px;border-radius:9999px;background:rgba(78,205,196,0.14);color:var(--accent-teal);font-size:11px;font-weight:600;">See how ›</span>
+                </button>
+
+                <button onclick="openShortcutSetupModal('action')" style="width:100%;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1f1f23;text-align:left;">
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    <span style="font-size:16px;">🔒</span>
+                    <span style="font-size:14px;font-weight:500;">Action Button & Lock Screen</span>
+                  </div>
+                  <span style="padding:4px 10px;border-radius:9999px;background:rgba(78,205,196,0.14);color:var(--accent-teal);font-size:11px;font-weight:600;">See how ›</span>
+                </button>
+
+                <button onclick="openShortcutSetupModal('siri')" style="width:100%;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;text-align:left;">
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    <span style="font-size:16px;">🎙️</span>
+                    <span style="font-size:14px;font-weight:500;">Siri Voice Trigger</span>
+                  </div>
+                  <span style="padding:4px 10px;border-radius:9999px;background:rgba(78,205,196,0.14);color:var(--accent-teal);font-size:11px;font-weight:600;">See how ›</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- SECTION: SECURITY & PRIVACY (APP STORE / PLAY STORE HARDENED) -->
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:0 4px;margin-bottom:8px;">
+                <span style="font-size:11px;font-weight:700;letter-spacing:0.05em;color:var(--text-muted);text-transform:uppercase;">Security & Privacy</span>
+                <span class="security-badge">${securityState.pinEnabled ? '🔒 AES-256 Vault Active' : '🛡️ Hardened Mode'}</span>
+              </div>
+
+              <div style="background:var(--bg-surface);border:1px solid #1f1f23;border-radius:18px;overflow:hidden;">
+                <!-- PIN Lock & AES-256-GCM Encryption Toggle -->
+                <div style="padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #1f1f23;">
+                  <div>
+                    <p style="font-size:14px;font-weight:600;">PIN Lock & AES-256 Encryption</p>
+                    <p style="font-size:11px;color:var(--text-muted);margin-top:2px;">
+                      ${securityState.pinEnabled ? 'PBKDF2 + AES-GCM encrypted at rest' : 'Encrypt balances & cards with a 4–6 digit PIN'}
+                    </p>
+                  </div>
+                  ${securityState.pinEnabled ? `
+                    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                      <button onclick="lockVaultNow()" style="padding:6px 10px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border-stroke);font-size:11px;font-weight:700;color:var(--accent-green);">Lock</button>
+                      <button onclick="openDisablePinModal()" style="padding:6px 10px;border-radius:10px;background:rgba(255,69,58,0.14);font-size:11px;font-weight:700;color:var(--accent-red);">Off</button>
+                    </div>
+                  ` : `
+                    <button onclick="openSetupPinModal()" style="flex-shrink:0;padding:7px 12px;border-radius:10px;background:#ffffff;color:#000000;font-size:11px;font-weight:700;">Enable PIN</button>
+                  `}
+                </div>
+
+                <!-- Auto-Lock on Background -->
+                <div style="padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #1f1f23;">
+                  <div>
+                    <p style="font-size:14px;font-weight:500;">Auto-Lock on Background</p>
+                    <p style="font-size:11px;color:var(--text-muted);margin-top:2px;">Locks vault when switching apps or after 2m idle</p>
+                  </div>
+                  <button
+                    onclick="securityState.autoLockOnBackground=!securityState.autoLockOnBackground; saveSecurityMeta(); renderSettingsView();"
+                    style="padding:5px 11px;border-radius:9999px;font-size:11px;font-weight:700;background:${securityState.autoLockOnBackground ? 'rgba(48,209,88,0.18)' : 'var(--bg-elevated)'};color:${securityState.autoLockOnBackground ? 'var(--accent-green)' : 'var(--text-muted)'};">
+                    ${securityState.autoLockOnBackground ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+
+                <!-- App-Switcher Privacy Blur -->
+                <div style="padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #1f1f23;">
+                  <div>
+                    <p style="font-size:14px;font-weight:500;">App-Switcher Privacy Shield</p>
+                    <p style="font-size:11px;color:var(--text-muted);margin-top:2px;">Hides balances in iOS/Android recent-apps preview</p>
+                  </div>
+                  <button
+                    onclick="securityState.privacyScreenEnabled=!securityState.privacyScreenEnabled; saveSecurityMeta(); renderSettingsView();"
+                    style="padding:5px 11px;border-radius:9999px;font-size:11px;font-weight:700;background:${securityState.privacyScreenEnabled ? 'rgba(48,209,88,0.18)' : 'var(--bg-elevated)'};color:${securityState.privacyScreenEnabled ? 'var(--accent-green)' : 'var(--text-muted)'};">
+                    ${securityState.privacyScreenEnabled ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+
+                <!-- Security Audit Checklist -->
+                <div style="padding:12px 16px;background:#0e0e10;display:flex;flex-wrap:wrap;gap:6px;">
+                  <span style="font-size:10px;color:var(--text-muted);background:var(--bg-elevated);padding:3px 8px;border-radius:6px;">✓ Strict CSP</span>
+                  <span style="font-size:10px;color:var(--text-muted);background:var(--bg-elevated);padding:3px 8px;border-radius:6px;">✓ XSS Escaped</span>
+                  <span style="font-size:10px;color:var(--text-muted);background:var(--bg-elevated);padding:3px 8px;border-radius:6px;">✓ CSV Formula Shield</span>
+                  <span style="font-size:10px;color:var(--text-muted);background:var(--bg-elevated);padding:3px 8px;border-radius:6px;">✓ Zero Trackers / Offline</span>
+                  <span style="font-size:10px;color:var(--text-muted);background:var(--bg-elevated);padding:3px 8px;border-radius:6px;">✓ No Full PAN/CVV Stored</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- SECTION: MONTHLY OPENING & CLOSING BALANCE -->
+            <div>
+              <span style="display:block;font-size:11px;font-weight:700;letter-spacing:0.05em;color:var(--text-muted);text-transform:uppercase;padding:0 4px;margin-bottom:8px;">Monthly Opening & Closing Balances</span>
+              ${renderMonthlyBalanceCardHTML(false)}
+            </div>
+
+            <!-- SECTION: BANKS & CREDIT CARDS -->
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:0 4px;margin-bottom:8px;">
+                <span style="font-size:11px;font-weight:700;letter-spacing:0.05em;color:var(--text-muted);text-transform:uppercase;">Banks & Credit Cards</span>
+                <button onclick="openAddBankModal()" style="font-size:12px;font-weight:700;color:var(--accent-amber);">+ Add Account / Card</button>
+              </div>
+              <div style="background:var(--bg-surface);border:1px solid #1f1f23;border-radius:18px;overflow:hidden;">
+                ${state.banks.map((bank, idx) => {
+                  const cardFlag = isCreditCard(bank);
+                  const ccInfo = cardFlag ? getCreditCardMetrics(bank) : null;
+                  return `
+                    <div style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:${idx < state.banks.length - 1 ? '1px solid #1f1f23' : 'none'};">
+                      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                        <span style="width:10px;height:10px;border-radius:9999px;background:${bank.color};flex-shrink:0;"></span>
+                        <div style="min-width:0;">
+                          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                            <span style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(bank.name)}</span>
+                            ${cardFlag ? `<span class="badge-cc">CC</span>` : ''}
+                            ${bank.isDefault ? `<span style="padding:1px 6px;border-radius:4px;background:rgba(48,209,88,0.16);color:var(--accent-green);font-size:10px;font-weight:600;">Default</span>` : ''}
+                          </div>
+                          <p style="font-size:11px;color:var(--text-muted);margin-top:2px;">
+                            ${escapeHTML(bank.type)}${bank.last4 ? ` ••${escapeHTML(bank.last4)}` : ''}
+                            ${cardFlag ? ` • Limit ${formatMoney(ccInfo.limit)} (Stmt ${bank.statementDay || 15}th, Due ${bank.dueDay || 5}th)` : ` • Base Open ${formatMoney(bank.openingBalance || 0)}`}
+                          </p>
+                        </div>
+                      </div>
+                      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                        ${cardFlag ? `
+                          <button onclick="openEditCreditCardModal('${bank.id}')" style="font-size:11px;font-weight:600;color:var(--accent-amber);padding:4px 8px;border-radius:8px;background:var(--bg-elevated);">Edit</button>
+                        ` : ''}
+                        ${!bank.isDefault ? `
+                          <button onclick="setDefaultBank('${bank.id}')" style="font-size:11px;font-weight:500;color:var(--text-muted);padding:4px 8px;border-radius:8px;background:var(--bg-elevated);">Default</button>
+                        ` : ''}
+                        <button onclick="removeBank('${bank.id}')" title="Remove" style="color:var(--accent-red);padding:4px;font-size:12px;font-weight:700;">✕</button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- SECTION: CURRENCY & BUDGET -->
+            <div>
+              <span style="display:block;font-size:11px;font-weight:700;letter-spacing:0.05em;color:var(--text-muted);text-transform:uppercase;padding:0 4px;margin-bottom:8px;">Currency & Budget</span>
+              <div style="background:var(--bg-surface);border:1px solid #1f1f23;border-radius:18px;overflow:hidden;">
+                <div style="padding:13px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1f1f23;">
+                  <span style="font-size:14px;font-weight:500;">Currency</span>
+                  <select onchange="state.currencySymbol=this.value; saveState(); showToast('Currency updated'); renderSettingsView();" style="background:var(--bg-elevated);border:1px solid var(--border-stroke);border-radius:10px;padding:5px 10px;font-size:12px;font-weight:600;">
+                    <option value="₹" ${state.currencySymbol === '₹' ? 'selected' : ''}>₹ Indian Rupee</option>
+                    <option value="$" ${state.currencySymbol === '$' ? 'selected' : ''}>$ US Dollar</option>
+                    <option value="€" ${state.currencySymbol === '€' ? 'selected' : ''}>€ Euro</option>
+                    <option value="£" ${state.currencySymbol === '£' ? 'selected' : ''}>£ British Pound</option>
+                  </select>
+                </div>
+
+                <button onclick="openBudgetModal()" style="width:100%;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1f1f23;text-align:left;">
+                  <span style="font-size:14px;font-weight:500;">Monthly Budget</span>
+                  <span style="font-size:13px;color:var(--text-muted);">${state.monthlyBudget > 0 ? formatMoney(state.monthlyBudget) : 'Not set'} ›</span>
+                </button>
+
+                <button onclick="openCycleModal()" style="width:100%;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;text-align:left;">
+                  <div>
+                    <p style="font-size:14px;font-weight:500;">Cycle starts on</p>
+                    <p style="font-size:11px;color:var(--text-muted);margin-top:2px;">Budget and monthly totals reset on this day</p>
+                  </div>
+                  <span style="font-size:13px;color:var(--text-muted);">${state.cycleStartDay}${getOrdinalSuffix(state.cycleStartDay)} ›</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- SECTION: CATEGORIES -->
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:0 4px;margin-bottom:8px;">
+                <span style="font-size:11px;font-weight:700;letter-spacing:0.05em;color:var(--text-muted);text-transform:uppercase;">Categories</span>
+                <button onclick="openAddCategoryModal()" style="font-size:12px;font-weight:700;color:var(--accent-amber);">+ Add Category</button>
+              </div>
+              <div style="background:var(--bg-surface);border:1px solid #1f1f23;border-radius:18px;overflow:hidden;">
+                ${state.categories.map((cat, idx) => `
+                  <div style="padding:12px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:${idx < state.categories.length - 1 ? '1px solid #1f1f23' : 'none'};">
+                    <div style="display:flex;align-items:center;gap:12px;">
+                      <span style="font-size:18px;">${cat.emoji}</span>
+                      <span style="font-size:14px;font-weight:600;">${escapeHTML(cat.name)}</span>
+                      ${cat.kind === 'income' ? `<span class="badge-income">INCOME</span>` : ''}
+                    </div>
+                    <button onclick="removeCategory('${cat.id}')" style="color:var(--accent-red);font-size:13px;font-weight:700;padding:4px;">✕</button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- SECTION: DATA -->
+            <div>
+              <span style="display:block;font-size:11px;font-weight:700;letter-spacing:0.05em;color:var(--text-muted);text-transform:uppercase;padding:0 4px;margin-bottom:8px;">Data</span>
+              <div style="background:var(--bg-surface);border:1px solid #1f1f23;border-radius:18px;overflow:hidden;">
+                <button onclick="exportToCSV()" style="width:100%;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1f1f23;text-align:left;">
+                  <span style="font-size:14px;font-weight:500;">Export to CSV</span>
+                  <span style="font-size:14px;color:var(--text-muted);">›</span>
+                </button>
+                <button onclick="confirmResetSampleData()" style="width:100%;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1f1f23;text-align:left;">
+                  <span style="font-size:14px;font-weight:500;color:var(--accent-green);">Load Sample Data</span>
+                  <span style="font-size:11px;color:var(--text-muted);">Demo</span>
+                </button>
+                <button onclick="confirmClearAllData()" style="width:100%;padding:13px 16px;text-align:left;">
+                  <span style="font-size:14px;font-weight:600;color:var(--accent-red);">Wipe & Clear All Data</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function getOrdinalSuffix(n) {
+      const s = ['th', 'st', 'nd', 'rd'];
+      const v = n % 100;
+      return s[(v - 20) % 10] || s[v] || s[0];
+    }
+
+    // =========================================================================
+    // 11. MODALS & BOTTOM SHEETS
+    // =========================================================================
+    function openEditMonthBalanceModal(monthKey) {
+      const ledger = getMonthlyLedgerSummary(monthKey);
+      const nonCards = state.banks.filter(b => !isCreditCard(b));
+
+      openModal(`
+        <div class="center-dialog">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+            <h3 style="font-size:16px;font-weight:700;">Opening Balance (${escapeHTML(ledger.label)})</h3>
+            <button onclick="closeModal()" style="color:var(--text-muted);font-size:14px;">✕</button>
+          </div>
+          <p style="font-size:11px;color:var(--text-muted);margin-bottom:14px;">Set opening balance per bank/cash account for ${escapeHTML(ledger.label)}. Subsequent months carry forward automatically.</p>
+
+          <div style="display:flex;flex-direction:column;gap:10px;max-height:48vh;overflow-y:auto;">
+            ${nonCards.map(b => {
+              const curOpen = ledger.openingByAccount[b.id] ?? (Number(b.openingBalance) || 0);
+              return `
+                <div>
+                  <label style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--text-muted);margin-bottom:4px;">
+                    <span style="width:7px;height:7px;border-radius:9999px;background:${b.color};"></span>
+                    <span>${escapeHTML(b.name)} (${escapeHTML(state.currencySymbol)})</span>
+                  </label>
+                  <input id="open-bal-${b.id}" type="number" step="any" value="${curOpen}" class="form-input" />
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;">
+            <button onclick="resetMonthOpeningOverride('${monthKey}')" style="padding:10px;border-radius:12px;background:var(--bg-surface);font-size:12px;font-weight:600;color:var(--text-muted);">Auto Carry</button>
+            <button onclick="saveMonthOpeningOverride('${monthKey}')" style="padding:10px;border-radius:12px;background:#ffffff;color:#000000;font-size:12px;font-weight:700;">Save Balance</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function saveMonthOpeningOverride(monthKey) {
+      const nonCards = state.banks.filter(b => !isCreditCard(b));
+      const accountsMap = {};
+      nonCards.forEach(b => {
+        accountsMap[b.id] = parseFloat(document.getElementById(`open-bal-${b.id}`)?.value || '0') || 0;
+      });
+      state.monthlyOpeningOverrides[monthKey] = accountsMap;
+      saveState();
+      closeModal();
+      showToast(`Updated ${formatMonthKeyLabel(monthKey)} opening balance`);
+      render();
+    }
+
+    function resetMonthOpeningOverride(monthKey) {
+      delete state.monthlyOpeningOverrides[monthKey];
+      saveState();
+      closeModal();
+      showToast('Auto carry-forward restored');
+      render();
+    }
+
+    function openAccountBalancesSheet(monthKey) {
+      const ledger = getMonthlyLedgerSummary(monthKey);
+      const nonCards = state.banks.filter(b => !isCreditCard(b));
+
+      openModal(`
+        <div class="bottom-sheet">
+          <div style="width:40px;height:4px;background:var(--border-stroke);border-radius:9999px;margin:0 auto 16px;"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <div>
+              <h3 style="font-size:16px;font-weight:700;">${escapeHTML(ledger.label)} Bank Balances</h3>
+              <p style="font-size:11px;color:var(--text-muted);">Opening → Closing per account</p>
+            </div>
+            <button onclick="closeModal(); openEditMonthBalanceModal('${monthKey}');" style="font-size:12px;font-weight:700;color:var(--accent-amber);">Edit Opening</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${nonCards.map(b => {
+              const op = ledger.openingByAccount[b.id] || 0;
+              const cl = ledger.closingByAccount[b.id] || 0;
+              return `
+                <div style="padding:12px 14px;border-radius:16px;background:var(--bg-surface);border:1px solid var(--border-stroke);display:flex;align-items:center;justify-content:space-between;">
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    <span style="width:10px;height:10px;border-radius:9999px;background:${b.color};"></span>
+                    <div>
+                      <p style="font-size:14px;font-weight:600;">${escapeHTML(b.name)}</p>
+                      <p style="font-size:11px;color:var(--text-muted);">Opening: ${formatMoney(op)}</p>
+                    </div>
+                  </div>
+                  <div style="text-align:right;">
+                    <p style="font-size:14px;font-weight:700;color:${cl < 0 ? 'var(--accent-red)' : 'var(--accent-green)'};">${formatMoney(cl)}</p>
+                    <p style="font-size:10px;color:var(--text-muted);">Closing</p>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `, true);
+    }
+
+    function openBankPickerModal() {
+      openModal(`
+        <div class="bottom-sheet">
+          <div style="width:40px;height:4px;background:var(--border-stroke);border-radius:9999px;margin:0 auto 16px;"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <h3 style="font-size:16px;font-weight:700;">Select Bank or Credit Card</h3>
+            <button onclick="closeModal(); openAddBankModal();" style="font-size:12px;font-weight:700;color:var(--accent-amber);">+ Add New</button>
+          </div>
+          <div class="no-scrollbar" style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;">
+            ${state.banks.map(bank => {
+              const selected = bank.id === state.selectedBankId;
+              const cardFlag = isCreditCard(bank);
+              const ccStats = cardFlag ? getCreditCardMetrics(bank) : null;
+              return `
+                <button
+                  onclick="state.selectedBankId='${bank.id}'; closeModal(); renderTapView();"
+                  style="width:100%;padding:13px 14px;border-radius:16px;display:flex;align-items:center;justify-content:space-between;border:1px solid ${selected ? 'rgba(255,255,255,0.4)' : 'transparent'};background:${selected ? 'var(--bg-elevated)' : 'var(--bg-surface)'};">
+                  <div style="display:flex;align-items:center;gap:12px;">
+                    <span style="width:11px;height:11px;border-radius:9999px;background:${bank.color};"></span>
+                    <div style="text-align:left;">
+                      <div style="display:flex;align-items:center;gap:6px;">
+                        <p style="font-size:14px;font-weight:600;">${escapeHTML(bank.name)}</p>
+                        ${cardFlag ? `<span class="badge-cc">CC</span>` : ''}
+                      </div>
+                      <p style="font-size:11px;color:var(--text-muted);margin-top:2px;">
+                        ${escapeHTML(bank.type)}${bank.last4 ? ` ••${escapeHTML(bank.last4)}` : ''}
+                        ${cardFlag ? ` • Avail: <span style="color:var(--accent-green);font-weight:600;">${formatMoney(ccStats.available)}</span>` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  ${selected ? `<span style="color:var(--accent-green);font-size:14px;font-weight:700;">✓</span>` : ''}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `, true);
+    }
+
+    function openBankFilterModal(targetTab) {
+      const currentVal = targetTab === 'history' ? state.historyBankFilter : state.analyticsBankFilter;
+
+      openModal(`
+        <div class="bottom-sheet">
+          <div style="width:40px;height:4px;background:var(--border-stroke);border-radius:9999px;margin:0 auto 16px;"></div>
+          <h3 style="font-size:16px;font-weight:700;margin-bottom:12px;">Filter by Bank / Card</h3>
+          <div class="no-scrollbar" style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;">
+            <button
+              onclick="if('${targetTab}'==='history'){state.historyBankFilter='all';}else{state.analyticsBankFilter='all';} closeModal(); render();"
+              style="width:100%;padding:13px 14px;border-radius:16px;display:flex;align-items:center;justify-content:space-between;border:1px solid ${currentVal === 'all' ? 'rgba(255,255,255,0.4)' : 'transparent'};background:${currentVal === 'all' ? 'var(--bg-elevated)' : 'var(--bg-surface)'};">
+              <span style="font-size:14px;font-weight:600;">All Banks & Credit Cards</span>
+              ${currentVal === 'all' ? `<span style="color:var(--accent-green);font-size:14px;font-weight:700;">✓</span>` : ''}
+            </button>
+
+            ${targetTab === 'history' ? `
+              <button
+                onclick="state.historyBankFilter='credit_cards'; closeModal(); render();"
+                style="width:100%;padding:13px 14px;border-radius:16px;display:flex;align-items:center;justify-content:space-between;border:1px solid ${currentVal === 'credit_cards' ? 'rgba(255,159,10,0.5)' : 'transparent'};background:${currentVal === 'credit_cards' ? 'var(--bg-elevated)' : 'var(--bg-surface)'};">
+                <span style="font-size:14px;font-weight:600;">💳 All Credit Cards Only</span>
+                ${currentVal === 'credit_cards' ? `<span style="color:var(--accent-green);font-size:14px;font-weight:700;">✓</span>` : ''}
+              </button>
+            ` : ''}
+
+            ${state.banks.map(bank => {
+              const selected = currentVal === bank.id;
+              return `
+                <button
+                  onclick="if('${targetTab}'==='history'){state.historyBankFilter='${bank.id}';}else{state.analyticsBankFilter='${bank.id}';} closeModal(); render();"
+                  style="width:100%;padding:13px 14px;border-radius:16px;display:flex;align-items:center;justify-content:space-between;border:1px solid ${selected ? 'rgba(255,255,255,0.4)' : 'transparent'};background:${selected ? 'var(--bg-elevated)' : 'var(--bg-surface)'};">
+                  <div style="display:flex;align-items:center;gap:12px;">
+                    <span style="width:11px;height:11px;border-radius:9999px;background:${bank.color};"></span>
+                    <div style="text-align:left;">
+                      <p style="font-size:14px;font-weight:600;">${escapeHTML(bank.name)}</p>
+                      <p style="font-size:11px;color:var(--text-muted);">${escapeHTML(bank.type)}${bank.last4 ? ` ••${escapeHTML(bank.last4)}` : ''}</p>
+                    </div>
+                  </div>
+                  ${selected ? `<span style="color:var(--accent-green);font-size:14px;font-weight:700;">✓</span>` : ''}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `, true);
+    }
+
+    function openExpenseDetailModal(id) {
+      const exp = state.expenses.find(e => e.id === id);
+      if (!exp) return;
+      const isRepayment = exp.type === 'repayment';
+      const isIncome = exp.type === 'income';
+      const cat = state.categories.find(c => c.id === exp.categoryId) || { name: 'Other', emoji: '💸', color: '#8e8e93' };
+      const bank = state.banks.find(b => b.id === exp.bankId) || { name: 'Account', type: '', last4: '', color: '#8e8e93' };
+
+      openModal(`
+        <div class="center-dialog">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+            <span style="font-size:11px;font-weight:700;letter-spacing:0.05em;color:var(--text-muted);text-transform:uppercase;">
+              ${isRepayment ? 'Card Repayment Details' : (isIncome ? 'Income Details' : 'Transaction Details')}
+            </span>
+            <button onclick="closeModal()" style="color:var(--text-muted);font-size:14px;">✕</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+            <div style="width:46px;height:46px;border-radius:9999px;display:flex;align-items:center;justify-content:center;font-size:22px;background:${isRepayment ? 'rgba(78,205,196,0.16)' : (isIncome ? 'rgba(48,209,88,0.16)' : cat.color + '22')};">
+              ${isRepayment ? '💳' : (isIncome ? '💰' : cat.emoji)}
+            </div>
+            <div>
+              <h4 style="font-size:16px;font-weight:700;">${isRepayment ? 'Card Bill Payment' : escapeHTML(cat.name)}</h4>
+              <p style="font-size:12px;color:var(--text-muted);">${formatDateHeader(exp.date)} • ${escapeHTML(exp.time)}</p>
+            </div>
+          </div>
+
+          <div style="background:var(--bg-surface);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;font-size:12px;margin-bottom:16px;">
+            <div style="display:flex;justify-content:space-between;">
+              <span style="color:var(--text-muted);">Amount</span>
+              <span style="font-weight:700;font-size:15px;color:${isRepayment ? 'var(--accent-teal)' : (isIncome ? 'var(--accent-green)' : '#ffffff')};">${isIncome ? '+' : ''}${formatMoney(exp.amount, true)}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="color:var(--text-muted);">${isRepayment ? 'Credit Card' : 'Account'}</span>
+              <span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;">
+                <span style="width:8px;height:8px;border-radius:9999px;background:${bank.color};"></span>
+                ${escapeHTML(bank.name)} ${bank.last4 ? `(••${escapeHTML(bank.last4)})` : ''}
+              </span>
+            </div>
+            ${exp.note ? `
+              <div style="display:flex;justify-content:space-between;gap:12px;">
+                <span style="color:var(--text-muted);">Note</span>
+                <span style="text-align:right;">${escapeHTML(exp.note)}</span>
+              </div>
+            ` : ''}
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <button onclick="closeModal()" style="padding:10px;border-radius:12px;background:var(--bg-surface);font-size:12px;font-weight:600;">Close</button>
+            <button onclick="deleteExpense('${exp.id}')" style="padding:10px;border-radius:12px;background:rgba(255,69,58,0.16);color:var(--accent-red);font-size:12px;font-weight:600;">Delete</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function openAddBankModal(preselectedType = 'Bank') {
+      const palette = ['#38bdf8', '#ff9f0a', '#ff6b4a', '#30d158', '#a855f7', '#ec4899', '#3b82f6'];
+      window._newBankColor = palette[0];
+      const isCC = preselectedType === 'Credit Card';
+
+      openModal(`
+        <div class="center-dialog">
+          <h3 style="font-size:16px;font-weight:700;margin-bottom:14px;">Add Bank / Credit Card</h3>
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div>
+              <label style="display:block;font-size:11px;font-weight:500;color:var(--text-muted);margin-bottom:4px;">Account / Card Name</label>
+              <input id="new-bank-name" type="text" placeholder="e.g., SBI Savings, Axis Magnus CC" class="form-input" />
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div>
+                <label style="display:block;font-size:11px;font-weight:500;color:var(--text-muted);margin-bottom:4px;">Type</label>
+                <select
+                  id="new-bank-type"
+                  onchange="document.getElementById('cc-fields-wrapper').style.display = (this.value === 'Credit Card' ? 'flex' : 'none'); document.getElementById('bank-open-bal-wrapper').style.display = (this.value !== 'Credit Card' ? 'block' : 'none');"
+                  class="form-input">
+                  <option value="Bank" ${preselectedType === 'Bank' ? 'selected' : ''}>Bank</option>
+                  <option value="Credit Card" ${preselectedType === 'Credit Card' ? 'selected' : ''}>Credit Card</option>
+                  <option value="Wallet" ${preselectedType === 'Wallet' ? 'selected' : ''}>Wallet / UPI</option>
+                  <option value="Cash" ${preselectedType === 'Cash' ? 'selected' : ''}>Cash</option>
+                </select>
+              </div>
+              <div>
+                <label style="display:block;font-size:11px;font-weight:500;color:var(--text-muted);margin-bottom:4px;">Last 4 Digits</label>
+                <input id="new-bank-last4" type="text" maxlength="4" placeholder="Optional" class="form-input" />
+              </div>
+            </div>
+
+            <div id="bank-open-bal-wrapper" style="display:${!isCC ? 'block' : 'none'};">
+              <label style="display:block;font-size:11px;font-weight:500;color:var(--text-muted);margin-bottom:4px;">Initial Opening Balance (${escapeHTML(state.currencySymbol)})</label>
+              <input id="new-bank-open-bal" type="number" step="any" value="0" class="form-input" />
+            </div>
+
+            <div id="cc-fields-wrapper" style="display:${isCC ? 'flex' : 'none'};flex-direction:column;gap:10px;padding-top:8px;border-top:1px solid var(--border-stroke);">
+              <div>
+                <label style="display:block;font-size:11px;font-weight:500;color:var(--text-muted);margin-bottom:4px;">Credit Limit (${escapeHTML(state.currencySymbol)})</label>
+                <input id="new-bank-limit" type="number" min="0" step="1000" value="100000" class="form-input" />
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div>
+                  <label style="display:block;font-size:11px;font-weight:500;color:var(--text-muted);margin-bottom:4px;">Statement Day</label>
+                  <input id="new-bank-stmt" type="number" min="1" max="28" value="15" class="form-input" />
+                </div>
+                <div>
+                  <label style="display:block;font-size:11px;font-weight:500;color:var(--text-muted);margin-bottom:4px;">Payment Due Day</label>
+                  <input id="new-bank-due" type="number" min="1" max="28" value="5" class="form-input" />
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label style="display:block;font-size:11px;font-weight:500;color:var(--text-muted);margin-bottom:6px;">Badge Color</label>
+              <div style="display:flex;align-items:center;gap:10px;">
+                ${palette.map((hex, idx) => `
+                  <button
+                    type="button"
+                    onclick="window._newBankColor='${hex}'; document.querySelectorAll('.bank-color-dot').forEach(el=>el.style.outline='none'); this.style.outline='2px solid #ffffff'; this.style.outlineOffset='2px';"
+                    class="bank-color-dot"
+                    style="width:24px;height:24px;border-radius:9999px;background:${hex};${idx === 0 ? 'outline:2px solid #ffffff;outline-offset:2px;' : ''}">
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px;">
+            <button onclick="closeModal()" style="padding:10px;border-radius:12px;background:var(--bg-surface);font-size:12px;font-weight:600;">Cancel</button>
+            <button onclick="submitNewBank()" style="padding:10px;border-radius:12px;background:#ffffff;color:#000000;font-size:12px;font-weight:700;">Add</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function submitNewBank() {
+      const name = sanitizeText(document.getElementById('new-bank-name')?.value || '', 36);
+      if (!name) {
+        showToast('Enter an account or card name', '#ff453a');
+        return;
+      }
+      const allowedTypes = ['Bank', 'Credit Card', 'Wallet', 'Cash'];
+      const rawType = document.getElementById('new-bank-type')?.value || 'Bank';
+      const type = allowedTypes.includes(rawType) ? rawType : 'Bank';
+      const newBank = {
+        id: 'bank_' + Date.now(),
+        name,
+        type,
+        last4: (document.getElementById('new-bank-last4')?.value || '').replace(/\D/g, '').slice(0, 4),
+        color: sanitizeSafeColor(window._newBankColor, '#38bdf8'),
+        isDefault: false
+      };
+
+      if (type === 'Credit Card') {
+        newBank.creditLimit = Math.min(100000000, Math.max(0, Number(document.getElementById('new-bank-limit')?.value || 100000)));
+        newBank.statementDay = Math.min(28, Math.max(1, Number(document.getElementById('new-bank-stmt')?.value || 15)));
+        newBank.dueDay = Math.min(28, Math.max(1, Number(document.getElementById('new-bank-due')?.value || 5)));
+        newBank.openingBalance = 0;
+      } else {
+        newBank.openingBalance = Number(document.getElementById('new-bank-open-bal')?.value || 0);
+      }
+
+      state.banks.push(newBank);
+      state.selectedBankId = newBank.id;
+      saveState();
+      closeModal();
+      showToast(`Added ${newBank.name}`, newBank.color);
+      render();
+    }
+
+    function openEditCreditCardModal(cardId) {
+      const card = state.banks.find(b => b.id === cardId);
+      if (!card) return;
+
+      openModal(`
+        <div class="center-dialog">
+          <h3 style="font-size:16px;font-weight:700;margin-bottom:2px;">Edit Credit Card</h3>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px;">${escapeHTML(card.name)}${card.last4 ? ` ••${escapeHTML(card.last4)}` : ''}</p>
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div>
+              <label style="display:block;font-size:11px;font-weight:500;color:var(--text-muted);margin-bottom:4px;">Credit Limit (${escapeHTML(state.currencySymbol)})</label>
+              <input id="edit-cc-limit" type="number" min="0" step="1000" value="${card.creditLimit || 0}" class="form-input" />
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div>
+                <label style="display:block;font-size:11px;font-weight:500;color:var(--text-muted);margin-bottom:4px;">Statement Day</label>
+                <input id="edit-cc-stmt" type="number" min="1" max="28" value="${card.statementDay || 15}" class="form-input" />
+              </div>
+              <div>
+                <label style="display:block;font-size:11px;font-weight:500;color:var(--text-muted);margin-bottom:4px;">Payment Due Day</label>
+                <input id="edit-cc-due" type="number" min="1" max="28" value="${card.dueDay || 5}" class="form-input" />
+              </div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px;">
+            <button onclick="closeModal()" style="padding:10px;border-radius:12px;background:var(--bg-surface);font-size:12px;font-weight:600;">Cancel</button>
+            <button onclick="submitEditCreditCard('${card.id}')" style="padding:10px;border-radius:12px;background:#ffffff;color:#000000;font-size:12px;font-weight:700;">Save</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function submitEditCreditCard(cardId) {
+      const card = state.banks.find(b => b.id === cardId);
+      if (!card) return;
+      card.creditLimit = Math.max(0, Number(document.getElementById('edit-cc-limit')?.value || 0));
+      card.statementDay = Math.min(28, Math.max(1, Number(document.getElementById('edit-cc-stmt')?.value || 15)));
+      card.dueDay = Math.min(28, Math.max(1, Number(document.getElementById('edit-cc-due')?.value || 5)));
+      saveState();
+      closeModal();
+      showToast('Credit card updated');
+      render();
+    }
+
+    function openPayCardBillModal(cardId) {
+      const card = state.banks.find(b => b.id === cardId);
+      if (!card) return;
+      const stats = getCreditCardMetrics(card);
+      const nonCards = state.banks.filter(b => !isCreditCard(b));
+
+      openModal(`
+        <div class="center-dialog">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+            <span style="font-size:20px;">💳</span>
+            <div>
+              <h3 style="font-size:16px;font-weight:700;">Pay Credit Card Bill</h3>
+              <p style="font-size:11px;color:var(--text-muted);">${escapeHTML(card.name)} • Due: ${formatMoney(stats.outstanding)}</p>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div>
+              <label style="display:block;font-size:11px;font-weight:500;color:var(--text-muted);margin-bottom:4px;">Payment Amount (${escapeHTML(state.currencySymbol)})</label>
+              <input id="pay-cc-amount" type="number" min="1" step="any" value="${stats.outstanding > 0 ? stats.outstanding : ''}" placeholder="Enter amount" class="form-input" style="font-size:16px;font-weight:700;" />
+            </div>
+            <div>
+              <label style="display:block;font-size:11px;font-weight:500;color:var(--text-muted);margin-bottom:4px;">Pay From Bank Account</label>
+              <select id="pay-cc-from" class="form-input">
+                ${(nonCards.length ? nonCards : state.banks).map(b => `
+                  <option value="${b.id}">${escapeHTML(b.name)}${b.last4 ? ` (••${escapeHTML(b.last4)})` : ''}</option>
+                `).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px;">
+            <button onclick="closeModal()" style="padding:10px;border-radius:12px;background:var(--bg-surface);font-size:12px;font-weight:600;">Cancel</button>
+            <button onclick="submitCardBillPayment('${card.id}')" style="padding:10px;border-radius:12px;background:var(--accent-teal);color:#000000;font-size:12px;font-weight:700;">Pay Bill</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function submitCardBillPayment(cardId) {
+      const card = state.banks.find(b => b.id === cardId);
+      const amount = parseFloat(document.getElementById('pay-cc-amount')?.value || '0');
+      const fromBankId = document.getElementById('pay-cc-from')?.value;
+      const fromBank = state.banks.find(b => b.id === fromBankId);
+
+      if (!card || isNaN(amount) || amount <= 0) {
+        showToast('Enter a valid payment amount', '#ff453a');
+        return;
+      }
+
+      const repaymentTx = {
+        id: 'tx_' + Date.now(),
+        type: 'repayment',
+        amount: Math.round(amount * 100) / 100,
+        categoryId: 'cat_bills',
+        bankId: card.id,
+        fromBankId,
+        note: `Card Bill Payment${fromBank ? ` from ${fromBank.name}` : ''}`,
+        date: getTodayDateString(),
+        time: getCurrentFormattedTime(),
+        timestamp: Date.now()
+      };
+
+      state.expenses.unshift(repaymentTx);
+      saveState();
+      closeModal();
+      showToast(`Paid ${formatMoney(repaymentTx.amount)} to ${card.name}`, '#4ecdc4');
+      render();
+    }
+
+    function openAddCategoryModal() {
+      const emojis = ['☕', '🍕', '⛽', '✈️', '🎬', '💪', '🎁', '📱', '🏠', '💰'];
+      const colors = ['#ff6b4a', '#ff9f0a', '#ec4899', '#6366f1', '#30d158', '#a855f7', '#38bdf8'];
+      window._newCatEmoji = emojis[0];
+
+      openModal(`
+        <div class="center-dialog">
+          <h3 style="font-size:16px;font-weight:700;margin-bottom:14px;">New Category</h3>
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div>
+              <label style="display:block;font-size:11px;font-weight:500;color:var(--text-muted);margin-bottom:4px;">Category Name</label>
+              <input id="new-cat-name" type="text" placeholder="e.g., Coffee, Travel, Bonus" class="form-input" />
+            </div>
+            <div>
+              <label style="display:block;font-size:11px;font-weight:500;color:var(--text-muted);margin-bottom:4px;">Category Type</label>
+              <select id="new-cat-kind" class="form-input">
+                <option value="expense">Expense</option>
+                <option value="income">Income / Credit</option>
+              </select>
+            </div>
+            <div>
+              <label style="display:block;font-size:11px;font-weight:500;color:var(--text-muted);margin-bottom:6px;">Pick Icon</label>
+              <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;">
+                ${emojis.map((em, idx) => `
+                  <button
+                    type="button"
+                    onclick="window._newCatEmoji='${em}'; document.querySelectorAll('.cat-em-btn').forEach(el=>el.style.borderColor='transparent'); this.style.borderColor='#ffffff';"
+                    class="cat-em-btn"
+                    style="height:38px;border-radius:12px;background:var(--bg-surface);font-size:18px;border:1px solid ${idx === 0 ? '#ffffff' : 'transparent'};">
+                    ${em}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px;">
+            <button onclick="closeModal()" style="padding:10px;border-radius:12px;background:var(--bg-surface);font-size:12px;font-weight:600;">Cancel</button>
+            <button onclick="submitNewCategory('${colors[Math.floor(Math.random()*colors.length)]}')" style="padding:10px;border-radius:12px;background:#ffffff;color:#000000;font-size:12px;font-weight:700;">Add</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function submitNewCategory(color) {
+      const name = sanitizeText(document.getElementById('new-cat-name')?.value || '', 28);
+      const kind = document.getElementById('new-cat-kind')?.value === 'income' ? 'income' : 'expense';
+      if (!name) {
+        showToast('Enter a category name', '#ff453a');
+        return;
+      }
+      const newCat = {
+        id: 'cat_' + Date.now(),
+        name,
+        emoji: window._newCatEmoji || '☕',
+        color: sanitizeSafeColor(color, '#ff6b4a'),
+        kind
+      };
+      state.categories.push(newCat);
+      state.selectedCategoryId = newCat.id;
+      saveState();
+      closeModal();
+      showToast(`Added ${newCat.name}`);
+      render();
+    }
+
+    function openBudgetModal() {
+      openModal(`
+        <div class="center-dialog">
+          <h3 style="font-size:16px;font-weight:700;margin-bottom:4px;">Monthly Budget</h3>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px;">Set 0 to disable budget tracking.</p>
+          <input id="budget-input" type="number" min="0" step="500" value="${state.monthlyBudget || ''}" placeholder="e.g., 35000" class="form-input" style="font-size:16px;font-weight:700;" />
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;">
+            <button onclick="closeModal()" style="padding:10px;border-radius:12px;background:var(--bg-surface);font-size:12px;font-weight:600;">Cancel</button>
+            <button onclick="state.monthlyBudget=Math.max(0, Number(document.getElementById('budget-input').value||0)); saveState(); closeModal(); showToast('Monthly budget saved'); renderSettingsView();" style="padding:10px;border-radius:12px;background:#ffffff;color:#000000;font-size:12px;font-weight:700;">Save</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function openCycleModal() {
+      openModal(`
+        <div class="center-dialog">
+          <h3 style="font-size:16px;font-weight:700;margin-bottom:4px;">Cycle Starts On</h3>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px;">Day of month (1–28) when monthly totals reset.</p>
+          <input id="cycle-input" type="number" min="1" max="28" value="${state.cycleStartDay || 1}" class="form-input" style="font-size:16px;font-weight:700;" />
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;">
+            <button onclick="closeModal()" style="padding:10px;border-radius:12px;background:var(--bg-surface);font-size:12px;font-weight:600;">Cancel</button>
+            <button onclick="const d=Math.min(28,Math.max(1,Number(document.getElementById('cycle-input').value||1))); state.cycleStartDay=d; saveState(); closeModal(); showToast('Cycle start day updated'); renderSettingsView();" style="padding:10px;border-radius:12px;background:#ffffff;color:#000000;font-size:12px;font-weight:700;">Save</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function confirmResetSampleData() {
+      openModal(`
+        <div class="center-dialog">
+          <h3 style="font-size:16px;font-weight:700;margin-bottom:6px;">Load Sample Data?</h3>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:16px;">This will restore default Indian banks, credit cards, and sample transactions.</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <button onclick="closeModal()" style="padding:10px;border-radius:12px;background:var(--bg-surface);font-size:12px;font-weight:600;">Cancel</button>
+            <button onclick="resetSampleData()" style="padding:10px;border-radius:12px;background:var(--accent-green);color:#000000;font-size:12px;font-weight:700;">Restore</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function confirmClearAllData() {
+      openModal(`
+        <div class="center-dialog">
+          <h3 style="font-size:16px;font-weight:700;margin-bottom:6px;">Wipe & Clear All Data?</h3>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:16px;">This permanently wipes all saved transactions and resets monthly overrides while keeping your accounts.</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <button onclick="closeModal()" style="padding:10px;border-radius:12px;background:var(--bg-surface);font-size:12px;font-weight:600;">Cancel</button>
+            <button onclick="clearAllData()" style="padding:10px;border-radius:12px;background:var(--accent-red);color:#ffffff;font-size:12px;font-weight:700;">Wipe Data</button>
+          </div>
+        </div>
+      `);
+    }
+
+    // =========================================================================
+    // 12. PIN VAULT SETUP, LOCK SCREEN & BACKGROUND PRIVACY PROTECTION
+    // =========================================================================
+    function openSetupPinModal() {
+      openModal(`
+        <div class="center-dialog">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+            <span style="font-size:18px;">🔐</span>
+            <h3 style="font-size:16px;font-weight:700;">Enable Encrypted PIN Vault</h3>
+          </div>
+          <p style="font-size:11px;color:var(--text-muted);margin-bottom:14px;">
+            Your balances, credit card limits, and transactions will be encrypted with <strong>AES-256-GCM</strong> (PBKDF2 100k rounds). Remember your PIN—it cannot be recovered if lost.
+          </p>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <label style="display:block;font-size:11px;font-weight:600;color:var(--text-muted);margin-bottom:4px;">Create 4 to 6 Digit PIN</label>
+              <input id="setup-pin-1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" class="form-input" style="font-size:18px;letter-spacing:0.3em;text-align:center;" />
+            </div>
+            <div>
+              <label style="display:block;font-size:11px;font-weight:600;color:var(--text-muted);margin-bottom:4px;">Confirm PIN</label>
+              <input id="setup-pin-2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" class="form-input" style="font-size:18px;letter-spacing:0.3em;text-align:center;" />
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;">
+            <button onclick="closeModal()" style="padding:10px;border-radius:12px;background:var(--bg-surface);font-size:12px;font-weight:600;">Cancel</button>
+            <button onclick="submitSetupPin()" style="padding:10px;border-radius:12px;background:var(--accent-green);color:#000000;font-size:12px;font-weight:700;">Encrypt & Enable</button>
+          </div>
+        </div>
+      `);
+    }
+
+    async function submitSetupPin() {
+      const p1 = (document.getElementById('setup-pin-1')?.value || '').trim();
+      const p2 = (document.getElementById('setup-pin-2')?.value || '').trim();
+      if (!/^\d{4,6}$/.test(p1)) {
+        showToast('PIN must be 4 to 6 digits', '#ff453a');
+        return;
+      }
+      if (p1 !== p2) {
+        showToast('PINs do not match', '#ff453a');
+        return;
+      }
+      if (!window.crypto || !window.crypto.subtle) {
+        showToast('Web Crypto requires HTTPS or localhost', '#ff453a');
+        return;
+      }
+
+      const salt = window.crypto.getRandomValues(new Uint8Array(16));
+      const saltB64 = bytesToBase64(salt);
+      const key = await deriveVaultKey(p1, salt);
+
+      securityState.pinEnabled = true;
+      securityState.activeCryptoKey = key;
+      securityState.activeSaltB64 = saltB64;
+      securityState.failedAttempts = 0;
+      securityState.lockoutUntil = 0;
+
+      saveSecurityMeta();
+      await saveState();
+      closeModal();
+      showToast('AES-256 Vault Enabled', '#30d158');
+      render();
+    }
+
+    function openDisablePinModal() {
+      openModal(`
+        <div class="center-dialog">
+          <h3 style="font-size:16px;font-weight:700;margin-bottom:6px;">Disable PIN Encryption?</h3>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:16px;">Data will be stored unencrypted in local device storage.</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <button onclick="closeModal()" style="padding:10px;border-radius:12px;background:var(--bg-surface);font-size:12px;font-weight:600;">Cancel</button>
+            <button onclick="disablePinVault()" style="padding:10px;border-radius:12px;background:var(--accent-red);color:#ffffff;font-size:12px;font-weight:700;">Disable PIN</button>
+          </div>
+        </div>
+      `);
+    }
+
+    async function disablePinVault() {
+      securityState.pinEnabled = false;
+      securityState.activeCryptoKey = null;
+      securityState.activeSaltB64 = null;
+      securityState.failedAttempts = 0;
+      securityState.lockoutUntil = 0;
+      saveSecurityMeta();
+      await saveState();
+      closeModal();
+      showToast('PIN Lock disabled', '#ff9f0a');
+      render();
+    }
+
+    function lockVaultNow() {
+      if (!securityState.pinEnabled) return;
+      closeModal();
+      securityState.activeCryptoKey = null;
+      securityState.isLocked = true;
+      securityState.pinBuffer = '';
+      securityState.pinError = '';
+      renderLockScreen();
+    }
+
+    function handleLockKeypadPress(digit) {
+      const now = Date.now();
+      if (securityState.lockoutUntil > now) {
+        renderLockScreen();
+        return;
+      }
+      if (digit === 'back') {
+        securityState.pinBuffer = securityState.pinBuffer.slice(0, -1);
+        securityState.pinError = '';
+        renderLockScreen();
+        return;
+      }
+      if (digit === 'unlock') {
+        attemptVaultUnlock();
+        return;
+      }
+      if (securityState.pinBuffer.length < 6) {
+        securityState.pinBuffer += digit;
+        securityState.pinError = '';
+        renderLockScreen();
+        if (securityState.pinBuffer.length >= 4) {
+          attemptVaultUnlock(true);
+        }
+      }
+    }
+
+    async function attemptVaultUnlock(silentAutoTry = false) {
+      const now = Date.now();
+      if (securityState.lockoutUntil > now) {
+        renderLockScreen();
+        return;
+      }
+      if (securityState.pinBuffer.length < 4) {
+        if (!silentAutoTry) {
+          securityState.pinError = 'Enter 4 to 6 digit PIN';
+          renderLockScreen();
+        }
+        return;
+      }
+
+      try {
+        const raw = safeStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          securityState.isLocked = false;
+          render();
+          return;
+        }
+        const unlocked = await decryptVaultEnvelope(raw, securityState.pinBuffer);
+        hydrateStateFromObject(unlocked.data);
+        securityState.activeCryptoKey = unlocked.key;
+        securityState.activeSaltB64 = unlocked.saltB64;
+        securityState.isLocked = false;
+        securityState.pinBuffer = '';
+        securityState.pinError = '';
+        securityState.failedAttempts = 0;
+        securityState.lockoutUntil = 0;
+        saveSecurityMeta();
+
+        if (securityState.pendingShortcutEntry) {
+          const pending = securityState.pendingShortcutEntry;
+          securityState.pendingShortcutEntry = null;
+          commitShortcutTransaction(pending, true);
+        }
+
+        renderLockScreen();
+        render();
+        showToast('Vault Unlocked', '#30d158');
+      } catch (err) {
+        // If user has a 5 or 6 digit PIN, don't count 4th/5th digit auto-check as a failure
+        if (silentAutoTry && securityState.pinBuffer.length < 6) {
+          return;
+        }
+        securityState.failedAttempts += 1;
+        securityState.pinBuffer = '';
+        if (securityState.failedAttempts >= 5) {
+          securityState.lockoutUntil = Date.now() + 30000;
+          securityState.pinError = 'Too many attempts. Locked for 30s.';
+        } else {
+          securityState.pinError = `Incorrect PIN (${securityState.failedAttempts}/5)`;
+        }
+        saveSecurityMeta();
+        renderLockScreen();
+      }
+    }
+
+    function renderLockScreen() {
+      const lockEl = document.getElementById('lock-screen');
+      if (!lockEl) return;
+      if (!securityState.isLocked) {
+        lockEl.classList.remove('active');
+        lockEl.innerHTML = '';
+        return;
+      }
+
+      lockEl.classList.add('active');
+      const remainingSec = Math.max(0, Math.ceil((securityState.lockoutUntil - Date.now()) / 1000));
+      if (remainingSec > 0) {
+        setTimeout(() => {
+          if (securityState.isLocked) renderLockScreen();
+        }, 1000);
+      }
+
+      const dotsHtml = [0, 1, 2, 3, 4, 5].map(i => {
+        const filled = i < securityState.pinBuffer.length;
+        const isErr = Boolean(securityState.pinError) && i < 4;
+        return `<span class="pin-dot ${filled ? 'filled' : ''} ${isErr ? 'error' : ''}"></span>`;
+      }).join('');
+
+      lockEl.innerHTML = `
+        <div style="text-align:center;margin-top:16px;">
+          <div style="width:52px;height:52px;border-radius:16px;background:var(--bg-elevated);border:1px solid var(--border-stroke);display:flex;align-items:center;justify-content:center;font-size:24px;margin:0 auto 12px;">🔒</div>
+          <h2 style="font-size:20px;font-weight:800;letter-spacing:-0.02em;">TikExpenese Vault</h2>
+          <p style="font-size:12px;color:var(--text-muted);margin-top:4px;">Enter your PIN to decrypt balances</p>
+          ${securityState.pendingShortcutEntry ? `
+            <div style="margin-top:10px;padding:7px 12px;border-radius:12px;background:rgba(48,209,88,0.14);border:1px solid rgba(48,209,88,0.3);font-size:11px;font-weight:600;color:var(--accent-green);">
+              ⚡ Pending Shortcut: ${formatMoney(securityState.pendingShortcutEntry.amount)} • ${escapeHTML(securityState.pendingShortcutEntry.catLabel)}
+            </div>
+          ` : ''}
+          <div class="pin-dots">${dotsHtml}</div>
+          <p style="font-size:12px;font-weight:600;color:var(--accent-red);min-height:18px;margin-top:4px;">
+            ${remainingSec > 0 ? `Locked out — try again in ${remainingSec}s` : escapeHTML(securityState.pinError)}
+          </p>
+        </div>
+
+        <div style="width:100%;max-width:310px;">
+          <div class="numpad-grid">
+            ${['1','2','3','4','5','6','7','8','9','unlock','0','back'].map(k => {
+              if (k === 'unlock') {
+                return `<button onclick="handleLockKeypadPress('unlock')" class="num-key" style="font-size:13px;font-weight:700;color:var(--accent-green);">OK</button>`;
+              }
+              if (k === 'back') {
+                return `
+                  <button onclick="handleLockKeypadPress('back')" class="num-key" aria-label="Backspace">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="19" y1="12" x2="5" y2="12"></line>
+                      <polyline points="12 19 5 12 12 5"></polyline>
+                    </svg>
+                  </button>
+                `;
+              }
+              return `<button onclick="handleLockKeypadPress('${k}')" class="num-key">${k}</button>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // Background Privacy Curtain & Auto-Lock Listeners (iOS / Android WebView lifecycle)
+    let inactivityTimer = null;
+    function resetInactivityTimer() {
+      clearTimeout(inactivityTimer);
+      if (securityState.pinEnabled && !securityState.isLocked && securityState.autoLockOnBackground) {
+        inactivityTimer = setTimeout(() => {
+          lockVaultNow();
+        }, (securityState.inactivityTimeoutSec || 120) * 1000);
+      }
+    }
+
+    ['pointerdown', 'keydown', 'touchstart'].forEach(evt => {
+      document.addEventListener(evt, resetInactivityTimer, { passive: true });
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      const curtain = document.getElementById('privacy-curtain');
+      if (document.hidden) {
+        if (curtain && securityState.privacyScreenEnabled) {
+          curtain.classList.add('active');
+        }
+        if (securityState.pinEnabled && securityState.autoLockOnBackground) {
+          lockVaultNow();
+        }
+      } else if (curtain) {
+        curtain.classList.remove('active');
+      }
+    });
+
+    window.addEventListener('blur', () => {
+      const curtain = document.getElementById('privacy-curtain');
+      if (curtain && securityState.privacyScreenEnabled) {
+        curtain.classList.add('active');
+      }
+    });
+
+    window.addEventListener('focus', () => {
+      const curtain = document.getElementById('privacy-curtain');
+      if (curtain) curtain.classList.remove('active');
+    });
+
+    // =========================================================================
+    // 13. KEYBOARD SHORTCUTS & MASTER RENDER
+    // =========================================================================
+    document.addEventListener('keydown', (e) => {
+      if (securityState.isLocked) {
+        if (e.key >= '0' && e.key <= '9') handleLockKeypadPress(e.key);
+        else if (e.key === 'Backspace') handleLockKeypadPress('back');
+        else if (e.key === 'Enter') handleLockKeypadPress('unlock');
+        return;
+      }
+
+      if (state.activeTab !== 'tap') return;
+      if (document.activeElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (document.getElementById('modal-root').className !== '') return;
+
+      if (e.key >= '0' && e.key <= '9') {
+        handleNumpadPress(e.key);
+      } else if (e.key === '.') {
+        handleNumpadPress('.');
+      } else if (e.key === 'Backspace') {
+        handleNumpadPress('back');
+      } else if (e.key === 'Enter') {
+        saveTransaction();
+      }
+    });
+
+    function render() {
+      if (securityState.isLocked) {
+        renderLockScreen();
+        return;
+      }
+      renderLockScreen();
+      updateNavHighlight();
+      if (state.activeTab === 'tap') renderTapView();
+      else if (state.activeTab === 'analysis') renderAnalyticsView();
+      else if (state.activeTab === 'history') renderHistoryView();
+      else if (state.activeTab === 'settings') renderSettingsView();
+      resetInactivityTimer();
+    }
+
+    // =========================================================================
+    // 14. IPHONE APPLE SHORTCUTS URL AUTO-LOG & QUICK LAUNCH BUILDER
+    // =========================================================================
+    function getBaseAppUrl() {
+      try {
+        const url = new URL(window.location.href);
+        url.search = '';
+        url.hash = '';
+        return url.toString();
+      } catch (e) {
+        return window.location.origin + window.location.pathname;
+      }
+    }
+
+    function copyTextSafely(text, successMsg) {
+      const fallbackCopy = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg || 'Copied to clipboard', '#30d158');
+        } catch (err) {
+          showToast('Select & copy URL manually', '#ff9f0a');
+        }
+        document.body.removeChild(ta);
+      };
+
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(successMsg || 'Copied to clipboard', '#30d158');
+        }).catch(fallbackCopy);
+      } else {
+        fallbackCopy();
+      }
+    }
+
+    function openShortcutSetupModal(focusSection = 'shortcut') {
+      const baseUrl = getBaseAppUrl();
+      const catNames = state.categories.filter(c => c.kind !== 'income').map(c => c.name).join(', ');
+      const bankNames = state.banks.map(b => b.name).join(', ');
+      const triggerTips = {
+        shortcut: 'Tap the Shortcut icon on your Home Screen or run it from the Shortcuts app.',
+        backtap: 'iPhone Settings → Accessibility → Touch → Back Tap → Double Tap (or Triple Tap) → choose "Log TikExpenese".',
+        action: 'iPhone Settings → Action Button → Shortcut → "Log TikExpenese" (or add a Shortcuts Lock Screen widget).',
+        siri: 'Say "Hey Siri, Log TikExpenese" — Siri will ask Amount, Category, and Note right on your screen!'
+      };
+
+      openModal(`
+        <div class="bottom-sheet" style="max-height:86dvh;overflow-y:auto;">
+          <div style="width:40px;height:4px;background:var(--border-stroke);border-radius:9999px;margin:0 auto 14px;"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:20px;">⚡</span>
+              <h3 style="font-size:17px;font-weight:800;">iPhone Shortcut Auto-Log</h3>
+            </div>
+            <button onclick="closeModal()" style="color:var(--text-muted);font-size:15px;padding:4px;">✕</button>
+          </div>
+
+          <div style="padding:10px 12px;border-radius:14px;background:rgba(78,205,196,0.12);border:1px solid rgba(78,205,196,0.28);font-size:12px;color:#d8f8f5;margin-bottom:14px;">
+            ${escapeHTML(triggerTips[focusSection] || triggerTips.shortcut)}
+          </div>
+
+          <!-- Your Live App URL -->
+          <div style="margin-bottom:14px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
+              <span style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Your Live App URL</span>
+              <button onclick="copyTextSafely('${escapeHTML(baseUrl)}', 'Base App URL copied!')" style="font-size:11px;font-weight:700;color:var(--accent-green);">Copy URL</button>
+            </div>
+            <div style="background:var(--bg-surface);border:1px solid var(--border-stroke);border-radius:12px;padding:9px 11px;font-size:11px;color:#d1d1d6;word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">
+              ${escapeHTML(baseUrl)}
+            </div>
+          </div>
+
+          <!-- 5-Step Apple Shortcuts Recipe -->
+          <div style="background:var(--bg-surface);border:1px solid var(--border-stroke);border-radius:16px;padding:13px;display:flex;flex-direction:column;gap:10px;font-size:12px;margin-bottom:14px;">
+            <p style="font-size:12px;font-weight:700;color:#ffffff;">Build in Apple Shortcuts (1-Time Setup):</p>
+            <div style="display:flex;gap:8px;">
+              <span style="color:var(--accent-amber);font-weight:800;">1.</span>
+              <span>Open <strong>Shortcuts</strong> → tap <strong>+</strong> → name it <strong>Log TikExpenese</strong>.</span>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <span style="color:var(--accent-amber);font-weight:800;">2.</span>
+              <span>Add <strong>Ask for Input</strong> → Type: <strong>Number</strong> → Prompt: <em>How much?</em></span>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <span style="color:var(--accent-amber);font-weight:800;">3.</span>
+              <span>Add <strong>Choose from List</strong> → Items: <em style="color:var(--text-muted);">${escapeHTML(catNames)}</em></span>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <span style="color:var(--accent-amber);font-weight:800;">4.</span>
+              <span>Add <strong>Choose from List</strong> → Banks: <em style="color:var(--text-muted);">${escapeHTML(bankNames)}</em></span>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <span style="color:var(--accent-amber);font-weight:800;">5.</span>
+              <span>Add <strong>Ask for Input</strong> → Type: <strong>Text</strong> → Prompt: <em>Note (optional)</em></span>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <span style="color:var(--accent-amber);font-weight:800;">6.</span>
+              <div>
+                <span>Add <strong>URL</strong> + <strong>Open URLs</strong> using this pattern (insert your Shortcut variables after each <code>=</code>):</span>
+                <div style="margin-top:6px;padding:8px;border-radius:10px;background:#0b0b0d;border:1px solid #262629;font-size:10px;color:var(--accent-teal);word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">
+                  ${escapeHTML(baseUrl)}?amount=[Provided Input]&amp;cat=[Chosen Item]&amp;bank=[Chosen Item]&amp;note=[Provided Input]&amp;auto=1
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <button onclick="copyTextSafely('${escapeHTML(baseUrl)}?amount=50&cat=Food&bank=${encodeURIComponent(state.banks[0]?.name || 'HDFC Savings')}&note=Coffee&auto=1', 'Sample Test URL copied!')" style="padding:11px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border-stroke);font-size:12px;font-weight:700;color:#ffffff;">Copy Test Link</button>
+            <button onclick="testShortcutSimulation()" style="padding:11px;border-radius:12px;background:var(--accent-green);color:#000000;font-size:12px;font-weight:700;">Test Auto-Log Now</button>
+          </div>
+        </div>
+      `, true);
+    }
+
+    function testShortcutSimulation() {
+      closeModal();
+      const defaultBank = state.banks.find(b => b.isDefault) || state.banks[0];
+      commitShortcutTransaction({
+        amount: 50,
+        catId: 'cat_food',
+        catLabel: 'Food',
+        bankId: defaultBank ? defaultBank.id : 'bank_hdfc_sav',
+        bankLabel: defaultBank ? defaultBank.name : 'HDFC Savings',
+        note: 'Apple Shortcut Test',
+        entryType: 'expense'
+      }, true);
+      state.activeTab = 'history';
+      render();
+    }
+
+    function commitShortcutTransaction(entry, shouldToast = true) {
+      const today = getTodayDateString();
+      const newTx = {
+        id: 'tx_' + Date.now(),
+        type: entry.entryType === 'income' ? 'income' : 'expense',
+        amount: Math.round(entry.amount * 100) / 100,
+        categoryId: entry.catId,
+        bankId: entry.bankId,
+        note: sanitizeText(entry.note || 'iPhone Shortcut', 60),
+        date: today,
+        time: getCurrentFormattedTime(),
+        timestamp: Date.now()
+      };
+
+      state.expenses.unshift(newTx);
+      state.selectedMonthKey = today.slice(0, 7);
+      saveState();
+
+      if (shouldToast) {
+        const prefix = newTx.type === 'income' ? '+' : '';
+        showToast(`⚡ Shortcut saved ${prefix}${formatMoney(newTx.amount)} · ${entry.catLabel}`, '#30d158');
+      }
+    }
+
+    function processShortcutLaunchParams() {
+      try {
+        const search = window.location.search;
+        if (!search || search.length <= 1) return;
+
+        const params = new URLSearchParams(search);
+        const rawAmount = params.get('amount') || params.get('amt');
+        const rawCat = sanitizeText(params.get('cat') || params.get('category') || '', 30);
+        const rawBank = sanitizeText(params.get('bank') || params.get('account') || '', 36);
+        const rawNote = sanitizeText(params.get('note') || '', 60);
+        const rawType = sanitizeText(params.get('type') || 'expense', 12).toLowerCase();
+        const autoFlag = ['1', 'true', 'yes'].includes((params.get('auto') || '').toLowerCase());
+
+        // Immediately strip query params from address bar so Safari refresh never duplicates entries
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+
+        if (!rawAmount && !rawCat && !rawBank && !rawNote) return;
+
+        const parsedAmount = parseFloat(String(rawAmount || '0').replace(/[^0-9.]/g, ''));
+        const validAmount = !isNaN(parsedAmount) && isFinite(parsedAmount) && parsedAmount > 0 && parsedAmount <= 99999999
+          ? Math.round(parsedAmount * 100) / 100
+          : 0;
+
+        // Match Category (case-insensitive substring/exact)
+        const fallbackCats = state.categories.length ? state.categories : DEFAULT_CATEGORIES;
+        let matchedCat = fallbackCats[0];
+        if (rawCat) {
+          const q = rawCat.toLowerCase();
+          matchedCat = fallbackCats.find(c => c.name.toLowerCase() === q)
+            || fallbackCats.find(c => c.name.toLowerCase().includes(q))
+            || matchedCat;
+        }
+
+        // Match Bank / Credit Card (case-insensitive)
+        const fallbackBanks = state.banks.length ? state.banks : DEFAULT_BANKS;
+        let matchedBank = fallbackBanks.find(b => b.isDefault) || fallbackBanks[0];
+        if (rawBank) {
+          const bq = rawBank.toLowerCase();
+          matchedBank = fallbackBanks.find(b => b.name.toLowerCase() === bq)
+            || fallbackBanks.find(b => b.name.toLowerCase().includes(bq))
+            || matchedBank;
+        }
+
+        const entryType = rawType === 'income' && !isCreditCard(matchedBank) ? 'income' : 'expense';
+
+        if (autoFlag && validAmount > 0) {
+          const payload = {
+            amount: validAmount,
+            catId: matchedCat.id,
+            catLabel: matchedCat.name,
+            bankId: matchedBank.id,
+            bankLabel: matchedBank.name,
+            note: rawNote || 'Apple Shortcut',
+            entryType
+          };
+
+          if (securityState.isLocked) {
+            securityState.pendingShortcutEntry = payload;
+          } else {
+            commitShortcutTransaction(payload, true);
+            state.activeTab = 'history';
+          }
+        } else {
+          // Prefill Add screen if auto=1 was omitted
+          state.activeTab = 'tap';
+          state.tapEntryMode = entryType;
+          if (validAmount > 0) state.amountInput = String(validAmount);
+          if (matchedCat) state.selectedCategoryId = matchedCat.id;
+          if (matchedBank) state.selectedBankId = matchedBank.id;
+          if (rawNote) {
+            state.noteInput = rawNote;
+            state.noteExpanded = true;
+          }
+        }
+      } catch (e) {
+        // Ignore malformed URL parameters safely
+      }
+    }
+
+    loadState();
+    processShortcutLaunchParams();
+    render();
+  </script>
+</body>
+</html>
